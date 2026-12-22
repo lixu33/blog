@@ -132,6 +132,12 @@
       margin-left: -32px;
       margin-right: -32px;
     }
+
+    // <Figure wide> 的加宽档：左右各溢出 96px
+    figure.article-figure--wide {
+      margin-left: -96px;
+      margin-right: -96px;
+    }
   }
 
   // ── 引用块：左竖线卡片 ──────────────────────────────────────────────

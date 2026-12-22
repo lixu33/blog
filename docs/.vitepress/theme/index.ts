@@ -2,6 +2,11 @@ import BlogTheme from '@sugarat/theme'
 import CategoryArticles from './CategoryArticles.vue'
 import TimelineArchive from './TimelineArchive.vue'
 import ReadingProgress from './ReadingProgress.vue'
+import QuickTake from './components/QuickTake.vue'
+import Figure from './components/Figure.vue'
+import StepTabs from './components/StepTabs.vue'
+import LayerStack from './components/LayerStack.vue'
+import Compare from './components/Compare.vue'
 import { defineComponent, h, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 
@@ -395,5 +400,11 @@ export default {
     // 注册全局组件
     app.component('CategoryArticles', CategoryArticles)
     app.component('TimelineArchive', TimelineArchive)
+    // 文章组件库（Phase 2）：md 里直接写 <QuickTake> / <StepTabs> 等
+    app.component('QuickTake', QuickTake)
+    app.component('Figure', Figure)
+    app.component('StepTabs', StepTabs)
+    app.component('LayerStack', LayerStack)
+    app.component('Compare', Compare)
   }
 }
