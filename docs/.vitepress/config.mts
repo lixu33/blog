@@ -13,6 +13,8 @@ const toPublicUrl = (rel) => {
 
 // 导入主题的配置
 import { blogTheme } from './blog-theme'
+// 文章版式的 markdown-it 规则（图片包 figure + 图注、尾注标题不加编号）
+import { markdownArticle } from './markdown-article'
 // Vitepress 默认配置
 // 详见文档：https://vitepress.dev/reference/site-config
 const base = '/'
@@ -117,6 +119,11 @@ export default defineConfig({
           if (fs.existsSync(path.join(DOCS_DIR, enRel))) links.push({ lang: 'en', url: toPublicUrl(enRel) })
           return links.length > 1 ? { ...item, links } : item
         }),
+  },
+  markdown: {
+    config(md) {
+      md.use(markdownArticle)
+    }
   },
   cleanUrls: true,
   // 带尾斜杠的入口会让主题的路由匹配失效（文章元数据取不到，日期渲染成 NaN），

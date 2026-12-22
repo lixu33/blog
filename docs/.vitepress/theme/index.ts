@@ -1,6 +1,7 @@
 import BlogTheme from '@sugarat/theme'
 import CategoryArticles from './CategoryArticles.vue'
 import TimelineArchive from './TimelineArchive.vue'
+import ReadingProgress from './ReadingProgress.vue'
 import { defineComponent, h, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 
@@ -9,6 +10,9 @@ import './style.scss'
 
 // 自定义主题色
 import './user-theme.css'
+
+// 文章页版式（Phase 1 改版：正文排版、章节编号、图注、阅读进度）
+import './article.scss'
 
 // 看板娘菜单图标收口到同源。
 // l2d-widget 把菜单的 icon 字段（'mdi:bed'）硬编码成 `https://api.iconify.design/<prefix>/<name>.svg`
@@ -374,7 +378,12 @@ const Layout = defineComponent({
       watch(localeIndex, () => setTimeout(run, 0))
     })
 
-    return () => [h(BlogTheme.Layout, { key: localeIndex.value }, slots)]
+    return () =>
+      h(BlogTheme.Layout, { key: localeIndex.value }, {
+        ...slots,
+        // 在文章页标题区之前注入阅读进度条 + 章节计数（非文章页自己会渲染为空）
+        'doc-before': () => [slots['doc-before']?.(), h(ReadingProgress)]
+      })
   }
 })
 
