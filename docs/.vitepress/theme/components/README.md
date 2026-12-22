@@ -45,7 +45,29 @@
 </StepTabs>
 ```
 
-`labels` 有几个，就要有 `#step0` … `#stepN-1` 对应数量的插槽。
+`labels` 有几个，就要有 `#step0` … `#stepN-1` 对应数量的插槽。适合「几种跑法 / 几种方案」这种并列选项；**线性流程（第 1 步→第 2 步）用 `Steps`，不要用 StepTabs 把步骤藏起来**。
+
+## Steps — 分步流程（全部可见）
+
+```md
+<Steps :labels="['鉴权', '组装上下文']">
+
+<template #step0>
+
+这一步的说明。
+
+</template>
+
+<template #step1>
+
+第二步的说明。
+
+</template>
+
+</Steps>
+```
+
+竖排编号 + 连接线，所有步骤一次展开；`labels` 与 `#step0…` 插槽一一对应。
 
 ## LayerStack — 可点击的层级图
 

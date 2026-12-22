@@ -5,6 +5,7 @@ import ReadingProgress from './ReadingProgress.vue'
 import QuickTake from './components/QuickTake.vue'
 import Figure from './components/Figure.vue'
 import StepTabs from './components/StepTabs.vue'
+import Steps from './components/Steps.vue'
 import LayerStack from './components/LayerStack.vue'
 import Compare from './components/Compare.vue'
 import { defineComponent, h, onMounted, watch } from 'vue'
@@ -404,6 +405,7 @@ export default {
     app.component('QuickTake', QuickTake)
     app.component('Figure', Figure)
     app.component('StepTabs', StepTabs)
+    app.component('Steps', Steps)
     app.component('LayerStack', LayerStack)
     app.component('Compare', Compare)
   }

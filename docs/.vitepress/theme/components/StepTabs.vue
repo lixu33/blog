@@ -112,4 +112,21 @@ const active = ref(0)
 .article-steptabs__pane p {
   line-height: 1.8;
 }
+
+@media (max-width: 640px) {
+  .article-steptabs__nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .article-steptabs__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .article-steptabs__tab {
+    flex: none;
+    white-space: nowrap;
+  }
+}
 </style>

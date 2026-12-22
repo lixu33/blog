@@ -71,6 +71,12 @@
       background: var(--vp-c-brand-1);
       color: #fff;
     }
+
+    // sugarat 原样式会在相邻 tag 之间加「·」分隔（还带 padding）；
+    // 我们已经把它做成圆角 pill，这个分隔符会跑进 pill 里变成多余的尾巴
+    .tags .link::after {
+      content: none !important;
+    }
   }
 
   // ── 章节标题：CSS counter 自动编号 01、02… ────────────────────────────
