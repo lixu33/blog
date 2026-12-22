@@ -114,19 +114,22 @@ const active = ref(0)
 }
 
 @media (max-width: 640px) {
+  /* 四种跑法这种并列选项：手机直接 2 列铺开，全部可见，不用横滑 */
   .article-steptabs__nav {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .article-steptabs__nav::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .article-steptabs__tab {
-    flex: none;
+    width: 100%;
+    justify-content: flex-start;
     white-space: nowrap;
+  }
+
+  .article-steptabs__tab > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 </style>
