@@ -163,6 +163,68 @@
       border-radius: 12px;
     }
   }
+
+  // ── 导语：H1 后的第一段放大一号，像杂志开篇 ──────────────────────────
+  .meta-des + p {
+    margin: 20px 0 22px;
+    font-size: 19px;
+    line-height: 1.75;
+    color: var(--vp-c-text-2);
+  }
+
+  // ── 移动端：收紧头部 meta、缩小标题层级 ────────────────────────────
+  @media (max-width: 640px) {
+    p {
+      margin: 16px 0;
+    }
+
+    h1 {
+      font-size: 28px;
+    }
+
+    .meta-des {
+      gap: 6px 10px;
+      margin: 10px 0 22px;
+      font-size: 12px;
+
+      .icon {
+        display: none !important;
+      }
+
+      .tags {
+        gap: 5px;
+      }
+
+      .tags .link {
+        padding: 0 8px;
+        font-size: 11px;
+        line-height: 20px;
+      }
+    }
+
+    h2:not(.year-title):not(.h2-tail):not(.h2-manual) {
+      margin-top: 44px;
+      padding-top: 22px;
+      font-size: 23px;
+    }
+
+    h2:not(.year-title):not(.h2-tail):not(.h2-manual) .header-anchor {
+      top: 44px;
+    }
+
+    figure.md-figure {
+      margin: 22px 0 24px;
+
+      figcaption {
+        font-size: 12.5px;
+      }
+    }
+
+    .meta-des + p {
+      font-size: 17.5px;
+      line-height: 1.8;
+    }
+  }
 }
 
 // ── 顶部阅读进度条 + 章节计数 ────────────────────────────────────────────
@@ -200,7 +262,7 @@
   color: var(--vp-c-text-1);
 }
 
-@media (max-width: 1480px) {
+@media (max-width: 1280px) {
   .article-progress__count {
     display: none;
   }
