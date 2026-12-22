@@ -109,12 +109,7 @@ head:
 
 本地运行时的数据边界：
 
-```mermaid
-graph TD
-    A[你的设备/VPS] -->|运行| B[OpenClaw Gateway]
-    B -->|本地处理| C[文件系统 / Shell / 本地库]
-    B -->|API 调用| D[云端模型服务]
-```
+<Figure src="https://img.lixu.dev/rest/2026/12/l4CekPk.png" alt="OpenClaw 数据边界：网关、文件系统和本地库在你的设备上，模型调用出网到云端模型服务" caption="数据边界：网关、文件系统、本地库在本机，模型调用走 API 出网" />
 
 模型调用仍然出网，除非换成本地模型；消息、记忆、脚本配置留在本机。
 
@@ -224,14 +219,6 @@ sudo systemctl status openclaw-gateway
 ## 七、硬件与成本
 
 「一堆 Mac mini 跑 OpenClaw」的照片容易让人以为必须买 Mac。判断顺序是：要不要本地模型 → 要不要 macOS 独占能力 → 都不需要就用 VPS。
-
-```mermaid
-graph TD
-    A{需要本地模型?} -->|是| B[Mac mini / 工作站]
-    A -->|否| C{需要 iMessage 等 macOS 能力?}
-    C -->|是| B
-    C -->|否| D[VPS 2-4GB]
-```
 
 | 场景 | 建议配置 |
 |---|---|

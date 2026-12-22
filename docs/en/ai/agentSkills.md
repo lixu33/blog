@@ -1,7 +1,7 @@
 ---
 isTimeLine: true
-title: "Getting Started with AI Agent Skills: From Concepts to Runnable Skill Packages"
-description: Explains the division of responsibilities between Agent Skills, tool calling, and MCP; describes the SKILL.md directory structure, frontmatter fields, and three-level progressive loading mechanism; provides two ready-to-run skill examples—committing code and querying weather—plus debugging methods and a troubleshooting checklist for common pitfalls.
+title: "AI Agent Skills 101: From Concept to Runnable Skill Package"
+description: Explains how Agent Skills divide responsibilities with tool calling and MCP, covers the SKILL.md directory structure, frontmatter fields and three-level progressive loading, and provides two runnable skill examples (committing code and querying weather), plus debugging methods and a troubleshooting checklist for common pitfalls.
 date: 2026-01-24
 updated: 2026-10-31
 tags:
@@ -14,35 +14,35 @@ categories:
 head:
 - - meta
   - name: keywords
-    content: AI Agent,Agent Skills,SKILL.md,LLM,MCP,Model Context Protocol,Claude Code,Tool calls,Prompt engineering,Progressive Loading
-translatedFrom: ff402310d22809ef
+    content: AI Agent,Agent Skills,SKILL.md,LLM,MCP,Model Context Protocol,Claude Code,Tool Calling,Prompt Engineering,Progressive Loading
+translatedFrom: 5930d8428dc836d2
 ---
 # Getting Started with AI Agent Skills: From Concept to a Runnable Skill Package
 
-The same model, when asked "how do I commit code?" in a web chat, will only give you three git commands; in Claude Code, say "help me commit," and it will first run `git status`, read the diff, dig through the project's commit history to learn the style, then write a good message and ask you to confirm. The difference isn't in the model weights, but in that `SKILL.md` in the working directory.
+Ask the same model "how do I commit code" on a web page and you get three git commands. Say "help me commit" in Claude Code and it first runs `git status`, reads the diff, digs through the project's commit history to learn the style, then writes the message and asks you to confirm. The difference isn't in the model weights — it's the `SKILL.md` sitting in the working directory.
 
-Below we cover the division of labor between Skills, tools, and MCP, the structure and loading mechanism of SKILL.md, two directly runnable examples, and lessons from debugging and pitfalls.
+Below we cover how Skills fit alongside tools and MCP, the structure and loading mechanism of SKILL.md, two examples you can run right away, and lessons learned from debugging and tripping over pitfalls.
 
-## Key Takeaways
+## TL;DR
 
-- **Skills are instruction manuals for the model**, written in Markdown; no code changes or training required—put them in a directory and they take effect
-- **Loading is tiered**: normally only the name and description take up a few dozen tokens; the body is read only when a task matches, and bundled scripts are read only when needed
-- **One Skill per directory**; `SKILL.md` must have `name` and `description`, and other files are referenced as needed
-- **If it's poorly written, it's usually the description that's broken**: `description` determines whether it gets triggered, and the body determines whether it does the right thing after being triggered
+- **Skills are manuals for the model**, written in Markdown — no code changes, no training, drop them in a directory and they work
+- **Loading is tiered**: at rest they cost only a few dozen tokens for name and description; the body is read only when a task matches; bundled scripts are read only when needed
+- **One Skill, one directory**: `SKILL.md` must have `name` and `description`, and any other files are referenced on demand
+- **Bad skills are usually bad descriptions**: `description` decides whether it gets triggered, the body decides whether it does the right thing once triggered
 
-## 1. Concepts: Division of Labor Across Three Layers
+## 1. Concept: The Division of Labor Across Three Layers
 
-What the model can do on its own is reason and generate text. To make it "able to do" something, three things need to work together:
+What the model can do on its own is reason and generate text. For it to "know how to do" something, three things need to work together:
 
 | Layer | Responsibility |
 |---|---|
-| Tool invocation | Provides atomic actions, such as reading files and running commands |
-| MCP | Connects external systems through a unified protocol |
-| Skills | Teach the model how to combine actions to accomplish a task |
+| Tool calling | Provide atomic actions, such as reading files or running commands |
+| MCP | Connect external systems through a unified protocol |
+| Skills | Teach the model how to combine actions to complete a task |
 
-Tools are the hands, MCP is the interface, and Skills are the operating manual. Without a manual, when facing the `bash` tool, the model can only improvise, and the same task takes a different path each time; with a manual, the process is fixed and results are reproducible.
+Tools are the hands, MCP is the interface, and Skills are the operating manual. Without a manual, a model facing the `bash` tool can only improvise, and the same task takes a different path every time; with a manual, the flow is fixed and the result is reproducible.
 
-Specifically for the "commit code" task:
+Concretely, for the "commit code" task:
 
 ```
 没有 Skill：
@@ -53,37 +53,27 @@ Specifically for the "commit code" task:
   → 生成 message → 用户确认 → git add + git commit
 ```
 
-The difference is that the knowledge is written in a file rather than pieced together ad hoc with prompts each time.
+The difference is that the knowledge lives in a file, rather than being stitched together from the prompt on every run.
 
-## 2. Why Files Instead of Stuffing It into the System Prompt
+## 2. Why Files Instead of Stuffing It Into the System Prompt
 
-The system prompt is sent every turn. Instructions for a complex process can easily run to thousands of tokens, making the always-on cost high, and ten processes stacked together will interfere with one another.
+The system prompt is sent on every turn, and the description of one complex flow can easily run to thousands of tokens. The resident cost is high, and ten flows stacked together will interfere with each other.
 
 Skills solve this with "read on demand":
 
-| Stage | Loaded Content | Approximate Cost |
+| Stage | Content loaded | Rough cost |
 |---|---|---|
-| Startup | Names + descriptions of all skills | A few dozen tokens each |
-| Task match | The body of that skill's `SKILL.md` | Several thousand tokens |
-| When needed during execution | Bundled scripts, templates, reference docs | Read per file |
+| Startup | Names + descriptions of all skills | Tens of tokens each |
+| Task match | The skill's `SKILL.md` body | Thousands of tokens |
+| When execution needs it | Bundled scripts, templates, reference docs | Read per file |
 
-This way, even with twenty skills installed, the context won't be blown up; only the one actually used is expanded. The cost is an extra file-read round trip, and the model must be able to judge from the description whether it "should be used."
+That way you can install twenty skills without blowing up the context — only the one you actually use gets expanded. The cost is one extra round trip for a file read, plus the requirement that the model be able to decide from the description whether the skill applies.
 
 ## 3. Loading Flow
 
-```mermaid
-graph TD
-    A[用户请求] --> B[模型看到技能列表<br/>name + description]
-    B --> C{描述匹配?}
-    C -->|否| D[普通对话]
-    C -->|是| E[读取 SKILL.md 正文]
-    E --> F{正文引用其他文件?}
-    F -->|是| G[按需读取脚本/模板]
-    F -->|否| H[按步骤执行]
-    G --> H
-```
+<Figure src="https://img.lixu.dev/rest/2026/12/wneekPk.png" alt="Skills loading flow: a user request first checks the skill list, the description must match before the SKILL.md body is read, other files are read on demand when referenced, and finally the steps are executed" caption="Skills load on demand: if the description doesn't match, it's a normal conversation; only a match leads to reading the body" />
 
-A clear description of "when to use it" determines the judgment at step C; a clear body of "how to do it" determines the quality at H. Neither requires special syntax—just natural language plus necessary command examples.
+Writing the description clearly — "when to use this" — determines whether the body gets read; writing the body clearly — "how to do it" — determines execution quality. Neither needs special syntax; it's just natural language plus the necessary command examples.
 
 ## 4. Writing Your First Skill
 
@@ -97,7 +87,7 @@ Directory structure:
     └── references/       # 可选：长文档
 ```
 
-`SKILL.md` consists of frontmatter and body:
+`SKILL.md` consists of frontmatter and a body:
 
 ```markdown
 ---
@@ -129,16 +119,16 @@ description: 按项目规范生成 commit message 并提交。当用户要求提
 
 Key points:
 
-- `name` uses lowercase and hyphens, matching the directory name
-- `description` states the trigger conditions, includes phrases users might actually say, and is kept within a few hundred characters
-- Write steps in the body using imperative sentences, and include one input/output example—more effective than adjectives
-- When tool restrictions are needed, declare them with `allowed-tools`, for example allowing only `Bash(git:*)` and `Read`
+- `name` uses lowercase with hyphens and matches the directory name
+- `description` states the trigger conditions, including the exact words a user might say, kept within a few hundred characters
+- Write the body steps in the imperative mood, with one input/output example — that beats adjectives
+- When you need to restrict tools, declare `allowed-tools`, for example allowing only `Bash(git:*)` and `Read`
 
-Project-level skills go under the repository's `.claude/skills/`, are committed along with the code, and are shared by the team; personal skills go in `~/.claude/skills/` and are available across projects.
+Project-level skills go under the repo's `.claude/skills/` so they're committed with the code and shared by the team; personal skills go in `~/.claude/skills/` and work across projects.
 
-## 5. Hands-on: Weather Query Skill
+## 5. Hands-on: A Weather Lookup Skill
 
-A skill with scripts better illustrates the value of "read on demand":
+A skill with a script illustrates the value of "read on demand" better:
 
 ```
 weather-helper/
@@ -190,7 +180,7 @@ allowed-tools: Bash(python3:*), Read
 - 超时：重试一次，仍失败则告知用户接口不可用，不要编造天气
 ```
 
-The `description` includes "bring an umbrella" and "what should I wear" because users really do ask that way; writing only "query weather" would miss these phrasings.
+The reason `description` mentions "bring an umbrella" and "what should I wear" is that users really do ask that way; writing only "check the weather" will miss those phrasings.
 
 ## 6. Debugging
 
@@ -204,41 +194,41 @@ OPENWEATHER_API_KEY=xxx python3 scripts/weather.py 杭州
 
 Troubleshooting order:
 
-1. **Not triggered** → Add the user's exact wording to `description`, and restart the session so the skill list is rescanned
-2. **Triggered but steps go off track** → The body steps are not specific enough; add commands and decision conditions
-3. **Error** → First run the script manually to determine whether the problem is in the script or in how it is invoked
-4. **Verbose output** → Specify the output format and length in the body
+1. **Not triggered** → add the user's exact words to `description`, and restart the session so the skill list is rescanned
+2. **Triggered but the steps went off track** → the body steps aren't specific enough; add the commands and decision conditions
+3. **Errors** → run the script manually first to see whether the problem is in the script or in how it's invoked
+4. **Verbose output** → specify the output format and length in the body
 
-After changing a skill file, you must restart the session for it to reload—this is the easiest thing to forget.
+After editing a skill file you must restart the session to reload it — this is the easiest thing to forget.
 
 ## 7. Design Principles
 
 | Principle | Description |
 |---|---|
-| Single responsibility | One skill does only one thing; split mixed processes |
-| Specific descriptions | Write the exact words users would say, not abstract goals |
-| Executable steps | Each step corresponds to one command or one clear decision |
+| Single responsibility | One skill does one thing; split mixed flows apart |
+| Concrete description | Write the words users actually say, not an abstract goal |
+| Executable steps | Each step maps to a command or a clear decision |
 | Examples first | One input/output example beats three paragraphs of explanation |
 
 ## 8. Common Pitfalls
 
-- **Stuffing the entire project documentation into SKILL.md**: An overly long body takes up context; put long documents in `references/` and keep only the index and key conclusions in the body
-- **Writing the description as a feature introduction**: `description` is used by the model for routing decisions; trigger words matter more than adjectives
-- **Scripts without error handling**: Network failures and missing keys must produce clear messages; otherwise the model will make up results
-- **Granting overly broad permissions**: Give `allowed-tools` only what this process requires; if `Read` suffices, don't grant `Bash`
-- **Skills with the same name spread across multiple directories**: When project-level and personal-level skills share a name, behavior is undefined; confirm loading priority before renaming
-- **Forgetting version control**: `~/.claude/skills/` should also go into git so you don't have to rewrite it when switching machines
+- **Dumping the entire project documentation into SKILL.md**: an overlong body eats into the context — put long docs in `references/` and keep only an index and key conclusions in the body
+- **Writing the description as a feature introduction**: `description` is used by the model for routing decisions, so trigger words matter more than adjectives
+- **Scripts with no error handling**: network failures and missing keys need explicit messages, otherwise the model will make up its own results
+- **Granting overly broad permissions**: `allowed-tools` should include only what this flow needs — if `Read` will do, don't hand out `Bash`
+- **Same-named skills scattered across directories**: when a project-level and personal-level skill share a name, behavior is unpredictable — confirm loading precedence before renaming
+- **Forgetting version control**: `~/.claude/skills/` should be in git too, so you don't have to rewrite them on a new machine
 
-## 9. Acquiring and Sharing
+## 9. Finding and Sharing Skills
 
-For ready-made skills, start with the official repository and community collections; installation usually means copying the directory to `~/.claude/skills/`:
+For ready-made skills, start with the official repository and community collections; installation usually just means copying the directory to `~/.claude/skills/`:
 
 ```bash
 git clone https://github.com/user/awesome-skills.git
 cp -r awesome-skills/<skill-name> ~/.claude/skills/
 ```
 
-Publish your own skills with the following structure so others can use them by copying the directory:
+Publish skills you write in the structure below, and anyone can copy the directory to use them:
 
 ```markdown
 # SKILL.md frontmatter 至少包含
@@ -246,16 +236,16 @@ name: my-skill
 description: 做什么 + 什么时候用
 ```
 
-Add three sections to the README: dependencies, configuration items (environment variables), and a minimal example. Add a license as needed; MIT is the most common.
+Add three sections to the README: dependencies, configuration (environment variables), and a minimal example. Add a license if needed — MIT is the most common.
 
 ## Related Reading
 
-- [Hermes Agent: A Self-Hostable Open-Source AI Agent](/en/ai/hermesAgent): The host environment for running these skills
-- [OpenClaw Open-Source AI Assistant Deployment Guide](/en/ai/openclaw): A complete example of integrating with a messaging platform
+- [Hermes Agent: a self-hostable open-source AI agent](/en/ai/hermesAgent): the host environment for running these skills
+- [OpenClaw open-source AI assistant deployment guide](/en/ai/openclaw): a complete example of connecting messaging platforms
 
 ## References
 
-- [Claude Code Documentation](https://docs.anthropic.com)
-- [Anthropic: Introducing Agent Skills](https://www.anthropic.com/news/agent-skills)
+- [Claude Code documentation](https://docs.anthropic.com)
+- [Anthropic: introducing Agent Skills](https://www.anthropic.com/news/agent-skills)
 - [Model Context Protocol](https://modelcontextprotocol.io)
-- [MCP Official Server List](https://github.com/modelcontextprotocol/servers)
+- [MCP official server list](https://github.com/modelcontextprotocol/servers)
