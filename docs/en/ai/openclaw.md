@@ -1,7 +1,7 @@
 ---
 isTimeLine: true
 title: OpenClaw Open-Source AI Assistant Deployment Guide
-description: OpenClaw is a self-hosted solution for connecting AI assistants to messaging apps such as WhatsApp and Telegram, with the gateway, memory, and scripts all running on your own machine. It covers the gateway architecture, Markdown memory file structure, multi-platform integration, rationale for choosing between a VPS and Mac mini, systemd service configuration for always-on operation, and specific practices for restricting permissions and managing secrets.
+description: OpenClaw is a self-hosted way to connect AI assistants to messaging apps like WhatsApp and Telegram, with the gateway, memory, and scripts all running on your own machine. Coverage includes gateway architecture, Markdown memory file structure, multi-platform integration, the rationale for choosing a VPS vs. a Mac mini, systemd persistence setup, and concrete approaches to permission hardening and key management.
 date: 2026-01-26
 updated: 2026-10-31
 tags:
@@ -10,69 +10,104 @@ tags:
 - Automation
 - Personal assistant
 categories:
-- Artificial intelligence
+- Artificial Intelligence
 - AI
-- Artificial Intelligence Applications
+- AI Applications
 head:
 - - meta
   - name: keywords
-    content: OpenClaw,AI Assistant,AI Agent,Open Source AI,Personal assistant,Automation,Claude,ChatGPT,Messaging Bot,Self-hosted,systemd,Permission Isolation
-translatedFrom: a85f3f9f28c00ac7
+    content: OpenClaw,AI Assistant,AI Agent,Open-source AI,Personal Assistant,Automation,Claude,ChatGPT,Messaging Bot,Self-hosted,systemd,Permission Isolation
+translatedFrom: ceee7d4717b5fd42
 ---
 # OpenClaw Open-Source AI Assistant Deployment Guide
 
-Send a message on your phone saying "tidy up the desktop," and a machine on the server actually executes it, with the result returning to the chat window—this is the target form of OpenClaw. It is a self-hosted, message-first assistant: the gateway process runs on your machine, memory is stored as local Markdown files, and model calls use the API Key you configure yourself.
+Send a message on your phone saying “clean up the desktop,” and the machine on the server actually executes it, then returns the result to the chat window—that is the target form of OpenClaw. It is a self-hosted, message-first assistant: the gateway process runs on your machine, memory is stored as local Markdown files, and model calls use the API key you configure yourself.
 
-Below, we cover the architecture, memory structure, platform integrations, installation and configuration, persistence and scheduling, hardware selection, and how to tighten permissions.
+Below, we cover the architecture, memory structure, platform integrations, installation and configuration, long-running operation and scheduling, hardware selection, and how to tighten permissions, in that order.
 
-## First, establish three judgments
+<QuickTake>
 
-1. **There is no cloud control plane**: all logic runs in the local process, and it goes offline when the machine shuts down
-2. **Hardware depends on whether you need local models**: if you only use APIs, a 2C2G VPS is enough; local inference requires hardware such as a Mac mini
-3. **It has the permissions of your account**: isolate first, then add features; do not deploy it for the first time on a host with production data
+- The gateway process runs on your own machine, and memory is a set of Markdown files under `~/.openclaw/memory/`
+- Multiple platforms can be connected at once: Telegram is the simplest to configure, WhatsApp requires scanning a QR code, and iMessage depends on an always-on Mac
+- Use systemd to keep it running; system crontab is more reliable for scheduled tasks
+- If you only use APIs, a 2C2G VPS is enough; only go for a Mac mini if you need local models
 
-## 1. What problem does it solve
+</QuickTake>
 
-Web-based chat products require you to open them proactively and ask questions proactively, and the context is gone once the conversation ends. Putting an assistant into a messaging app changes two things:
+## Three things to decide first
 
-- **Entry point**: no need to switch apps; just talk directly in Telegram/WhatsApp, and voice messages can also be converted to text
+1. **No cloud control plane**: all logic runs in a local process; if the machine shuts down, it goes offline
+2. **Hardware depends on whether you need local models**: if you only use APIs, a 2C2G VPS is enough; local inference is what requires hardware like a Mac mini
+3. **It has your account's permissions**: isolate first, then add features; for the first deployment, do not put it on a host with production data
+
+## 1. What problem it solves
+
+Web-based chat products require you to open them and ask questions proactively, and the context is gone when the conversation ends. Putting the assistant into a messaging app changes two things:
+
+- **Entry point**: no need to switch apps; just speak directly in Telegram/WhatsApp, and voice messages can also be transcribed to text
 - **Proactivity**: the gateway checks conditions on a cron schedule and proactively sends a message when they are met, without requiring you to be present
 
-The cost is permissions. It needs to execute shell commands, read and write files, and call external APIs on the local machine. These capabilities also mean that the consequences of mistakes and prompt injection are borne by you.
+The trade-off is permissions. It needs to execute shell commands, read and write files, and call external APIs on the local machine; these capabilities also mean that the consequences of mistakes and prompt injection are yours to bear.
 
-| Dimension | Web-based chat | OpenClaw |
-|---|---|---|
-| Entry point | Open a website or app | A commonly used messaging app |
-| Memory | Single session | Long-term local file storage |
-| Proactivity | Passively waits for instructions | Proactive cron push |
-| Data location | Vendor cloud | Your own machine |
+<Compare left="Web chat" right="OpenClaw">
+
+<template #left>
+
+- Entry point: open the website or app
+- Memory: single session
+- Proactivity: passively waits for instructions
+- Data location: vendor cloud
+
+</template>
+
+<template #right>
+
+- Entry point: everyday messaging apps
+- Memory: stored long-term in local files
+- Proactivity: proactive push via cron
+- Data location: your own machine
+
+</template>
+
+</Compare>
 
 ## 2. Architecture: the gateway is the orchestrator
 
-```
-消息应用 ⇄ OpenClaw Gateway ⇄ AI 模型 + 工具
-```
-
-```mermaid
-graph LR
-    A[WhatsApp/Telegram] -->|消息| B[OpenClaw Gateway]
-    B -->|请求| C[AI 模型]
-    C -->|响应| B
-    B -->|调用| D[工具：浏览器/Shell/API]
-    D -->|结果| B
-    B -->|回复| A
-```
+<Figure src="https://img.lixu.dev/rest/2026/12/XcVdkPk.png" alt="OpenClaw architecture: messaging apps call AI models and tools via Gateway, then send replies back to messaging apps" caption="Messaging apps ⇄ Gateway ⇄ AI models / tools: requests, calls, and replies all pass through the gateway" />
 
 The path of a request:
 
-1. A message comes in from a platform, and the gateway performs authentication (is it a user in the allowlist?)
-2. Assemble context: system prompt, relevant memory files, available tools
-3. Call the model; if the model returns a tool call, execute it, feed the result back, and loop until it no longer calls tools
-4. Output returns to the original conversation thread
+<StepTabs :labels="['Authenticate', 'Assemble context', 'Call model', 'Reply in original conversation']">
 
-The gateway is called a gateway because it manages four things at once: a multi-platform inbox, session state, scheduled tasks, and external service connections. Proactive notifications are simply "cron triggers → goes through the same reasoning chain → delivers to the specified conversation."
+<template #step0>
 
-Data boundary during local operation:
+A message arrives from the platform, and the gateway performs authentication (whether the user is in the allowlist).
+
+</template>
+
+<template #step1>
+
+Assemble context: system prompt, relevant memory files, available tools.
+
+</template>
+
+<template #step2>
+
+Call the model; if it returns tool calls, execute them, feed the results back, and repeat until it no longer calls tools.
+
+</template>
+
+<template #step3>
+
+The output returns to the original conversation thread.
+
+</template>
+
+</StepTabs>
+
+The gateway is called a gateway because it manages four things at once: a multi-platform inbox, conversation state, scheduled tasks, and connections to external services. Proactive notifications are simply “cron triggers → go through the same reasoning chain → deliver to the specified conversation.”
+
+Data boundaries when running locally:
 
 ```mermaid
 graph TD
@@ -81,9 +116,9 @@ graph TD
     B -->|API 调用| D[云端模型服务]
 ```
 
-Model calls still go out to the network unless you switch to a local model; messages, memory, and script configuration stay on the local machine.
+Model calls still go out to the network unless you switch to a local model; messages, memory, scripts, and configuration stay on the local machine.
 
-## 3. Memory: files are state
+## 3. Memory: files are the state
 
 Memory is a set of Markdown files in a directory, not a database:
 
@@ -96,7 +131,7 @@ Memory is a set of Markdown files in a directory, not a database:
 └── context.md
 ```
 
-Daily notes record what happened that day, while `preferences.md` and `context.md` record long-term preferences and background.
+Daily notes record what happened that day, while `preferences.md` and `context.md` record long-lived preferences and background.
 
 ```markdown
 # 2026-01-26 Daily Memory
@@ -114,20 +149,20 @@ Daily notes record what happened that day, while `preferences.md` and `context.m
 - [x] 接入日历
 ```
 
-The practical benefits of this design: you can open it directly with Obsidian, search it with grep, version it with git, and take it with you by packaging it. The risks are also direct—files accumulate over time, and long-context scenarios require periodic cleanup of outdated entries.
+The practical benefits of this design: you can open it directly in Obsidian, search it with grep, version it with git, and move it by packing it up. The risk is just as direct—files accumulate over time, so in long-context scenarios you need to periodically clean up outdated entries.
 
 ## 4. Platform integrations
 
 | Platform | Notes |
 |---|---|
-| Telegram | Simplest to configure, the first choice for beginners |
-| WhatsApp | Good mobile experience, requires QR code binding |
+| Telegram | Simplest to configure, best for beginners |
+| WhatsApp | Good mobile experience; requires QR code binding |
 | Discord / Slack | Team scenarios |
-| iMessage | Depends on BlueBubbles and requires an always-on Mac |
+| iMessage | Depends on BlueBubbles; requires an always-on Mac |
 | Signal | Privacy-first |
 | Matrix / Teams | Self-hosted or enterprise environments |
 
-Multiple platforms can be connected at the same time and share the same memory. For group chats, be sure to set trigger rules first; otherwise, every message will enter inference.
+Multiple platforms can be connected at the same time and share the same memory. For group chats, be sure to configure trigger rules first; otherwise every message will go into inference.
 
 ## 5. Installation and configuration
 
@@ -136,9 +171,9 @@ Multiple platforms can be connected at the same time and share the same memory. 
 curl -fsSL https://openclaw.ai/install.sh | bash
 ```
 
-The installation script creates the `~/.openclaw` directory and enters the configuration wizard, where you select the model provider, enter the API Key, and choose the messaging platform in sequence.
+The installation script creates the `~/.openclaw` directory and launches the configuration wizard, where you select a model provider, enter the API key, and choose messaging platforms in sequence.
 
-Steps for Telegram integration:
+Steps to connect Telegram:
 
 ```bash
 # 1. 在 Telegram 里找 @BotFather，发送 /newbot，拿到 token
@@ -147,11 +182,11 @@ Steps for Telegram integration:
 curl "https://api.telegram.org/bot<TOKEN>/getUpdates"
 ```
 
-The configuration file is at `~/.openclaw/openclaw.json`, logs are in `~/.openclaw/logs/`, and memory is in `~/.openclaw/memory/`. After installation, first send "what can you do" to verify the chain, then add integrations.
+The configuration file is at `~/.openclaw/openclaw.json`, logs are in `~/.openclaw/logs/`, and memory is in `~/.openclaw/memory/`. After installation, first send “What can you do?” to verify the end-to-end path before adding integrations.
 
-## 6. Persistence and scheduling
+## 6. Running persistently and scheduling
 
-On a VPS, hand it to systemd so the process is automatically restarted if it crashes:
+On a VPS, hand it over to systemd so the process is automatically restarted if it crashes:
 
 ```ini
 # /etc/systemd/system/openclaw-gateway.service
@@ -176,7 +211,7 @@ sudo systemctl enable --now openclaw-gateway.service
 sudo systemctl status openclaw-gateway
 ```
 
-There are two ways to do scheduled tasks: call scripts from the system crontab, or use the gateway's built-in scheduling. The system crontab is more stable and easier to inspect, making it suitable for fixed scripts:
+There are two approaches to scheduled tasks: use the system crontab to invoke scripts, or use the gateway's built-in scheduler. The system crontab is more stable and easier to inspect, and is suitable for fixed scripts:
 
 ```bash
 # 每天 8 点简报，每周五 17 点周报
@@ -184,11 +219,11 @@ There are two ways to do scheduled tasks: call scripts from the system crontab, 
 0 17 * * 5 ~/.openclaw/skills/weekly-summary.sh
 ```
 
-In scripts, it is recommended to explicitly `cd` to the working directory and explicitly load environment variables—the cron environment is different from your login shell environment, and this is the most common case of "works manually but not on a schedule."
+In the script, it is recommended to always `cd` to the working directory and explicitly load environment variables—the cron environment differs from your login shell environment, which is the most common cause of “works manually, fails on schedule.”
 
 ## 7. Hardware and cost
 
-Photos of "a bunch of Mac minis running OpenClaw" can easily make people think they must buy a Mac. The order of judgment is: do you need local models → do you need macOS-exclusive capabilities → if neither is needed, use a VPS.
+Photos of “a bunch of Mac minis running OpenClaw” can easily make people think a Mac is mandatory. The decision sequence is: do you need local models → do you need macOS-exclusive capabilities → if neither, use a VPS.
 
 ```mermaid
 graph TD
@@ -202,22 +237,22 @@ graph TD
 |---|---|
 | Messaging + API calls | VPS 2GB |
 | Add automation scripts | VPS 4GB |
-| Add browser automation | VPS 8GB or a local machine |
-| Local LLM | Mac mini M4 or a workstation |
+| Add browser automation | VPS 8GB or local machine |
+| Local LLM | Mac mini M4 or workstation |
 
-The practical reasons to choose a Mac mini: low power consumption (about $2 per month in electricity for always-on operation), fanless and silent, able to run MLX-optimized local models, and direct access to iMessage and Apple Notes.
+The practical reasons to choose a Mac mini: low power consumption (about $2 per month in electricity when always on), fanless and silent, able to run MLX-optimized local models, and direct access to iMessage and Apple Notes.
 
-Cost composition:
+Cost breakdown:
 
 | Item | Monthly cost |
 |---|---|
 | Software | $0 (open source) |
-| Local operation | $0 |
+| Local machine operation | $0 |
 | Basic VPS | $5-10 |
 | API (light) | $10-20 |
 | API (heavy) | $50-100+ |
 
-The way to save money is tiered calls: assign classification, summarization, and formatting to cheaper models, and use strong models only for tasks that require planning or multi-step reasoning.
+To save money, use tiered model calls: route classification, summarization, and formatting to cheaper models, and use strong models only for tasks that require planning or multi-step reasoning.
 
 ## 8. Security
 
@@ -225,9 +260,9 @@ It can delete files, execute commands, and send messages, so assume by default t
 
 **Runtime environment**
 
-- A separate VPS or virtual machine; do not install it on a host with production data
+- An isolated VPS or virtual machine; do not install it on a host with production data
 - Run it as a dedicated low-privilege user, not as root
-- When running in Docker, mount the minimum directories, with read-only preferred
+- When running in Docker, mount the minimum set of directories, preferably read-only
 
 ```dockerfile
 FROM node:22-alpine
@@ -238,13 +273,13 @@ RUN npm install
 USER openclaw
 ```
 
-**Permission tightening**
+**Tightening permissions**
 
-- Command allowlist: only allow commands you actually need, such as `git`, `npm`, and `curl`
+- Command allowlist: allow only what you actually use, such as `git`, `npm`, and `curl`
 - Directory allowlist: no writes outside the working directory; explicitly deny `/etc` and `/root`
-- Dangerous operations require manual confirmation; do not provide a global "auto-approve" switch
+- Require manual confirmation for dangerous operations; do not enable a global “auto-approve” switch
 
-**Keys**
+**Secrets**
 
 ```bash
 # 环境变量 + 600 权限，别写进仓库
@@ -252,7 +287,7 @@ echo "ANTHROPIC_API_KEY=..." > ~/.openclaw/.env
 chmod 600 ~/.openclaw/.env
 ```
 
-**Network surface**
+**Network exposure**
 
 Do not expose the gateway port directly to the public internet. For remote access, use an SSH tunnel or a reverse proxy with authentication; restrict outbound traffic as needed, allowing only model API and messaging platform domains.
 
@@ -265,26 +300,26 @@ sudo ufw allow from <你的IP> to any port 18789
 
 Prompts sent to cloud models contain your memory content. Switch to a local model for sensitive tasks, periodically clean up outdated entries in `memory/`, and set log retention as short as needed.
 
-## 9. Suitable and unsuitable
+## 9. Who It Suits and Who It Doesn't
 
-| Situation | Conclusion |
+| Case | Conclusion |
 |---|---|
-| Comfortable with the command line and wants to automate daily tasks | Suitable; start with a single platform and a single model |
-| Privacy-sensitive and able to self-host | Suitable; configure a local model |
-| Completely non-technical users | Unsuitable; the configuration threshold is the terminal |
-| Needs SLA and compliance certification | Unsuitable; the project iterates quickly and has no formal support |
-| Zero budget | Unsuitable; model APIs are an ongoing expense |
+| Comfortable with the command line, want to automate daily tasks | Suitable; start with one platform and one model |
+| Privacy-sensitive and able to self-host | Suitable; pair it with a local model |
+| Completely non-technical users | Not suitable; setup requires the terminal |
+| Need an SLA and compliance certification | Not suitable; this project iterates quickly and has no formal support |
+| Zero budget | Not suitable; model APIs are an ongoing cost |
 
-Keep the first deployment to no more than three things: one platform, one model, and one scheduled task. Run it for a week, then decide what to add.
+Keep your first deployment to three things or fewer: one platform, one model, one scheduled task. Run it for a week, then decide what to add.
 
-## Related reading
+## Related Reading
 
-- [Hermes Agent: A Self-Hostable Open-Source AI Agent](/en/ai/hermesAgent): another architecture for a gateway-style assistant
-- [AI Agent Skills Introduction: From Concepts to Runnable Skill Packages](/en/ai/agentSkills): how to write and load skill packages
+- [Hermes Agent: a self-hostable open-source AI agent](/en/ai/hermesAgent): another architecture for a gateway-style assistant
+- [Getting Started with AI Agent Skills: from concept to a runnable skill pack](/en/ai/agentSkills): how to write and load skill packs
 
 ## References
 
-- [OpenClaw official website](https://openclaw.ai/)
+- [OpenClaw website](https://openclaw.ai/)
 - [OpenClaw GitHub repository](https://github.com/openclaw/openclaw)
 - [Installation video tutorial](https://www.youtube.com/watch?v=Qkqe-uRhQJE)
 - [Community Discord](https://discord.gg/openclaw)

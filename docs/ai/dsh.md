@@ -33,6 +33,15 @@ DeepSeek Harness（命令名 `dsh`，DeepSeek AI 开源，MIT 许可）把这些
 
 版本以 npm 上 `@deepseek-ai/dsh` 的 0.2.2-rc.1 为准。官方标着开发者预览，接口会变。
 
+<QuickTake>
+
+- 工具、会话、沙箱和模型适配器都是插件，agent 主循环本身也能换
+- 装之前先看 Node：`engines.node` 要求 `>=24.9.0`，旧教程写的 `^20.19 || >=22` 已经过时
+- 配置从 bundle 到 `--patch` 四层叠加，按行整值替换，不做深合并
+- 沙箱权限三档：`read-only`、`workspace-write`、`danger-full-access`
+
+</QuickTake>
+
 ## 它到底管什么
 
 Agent 等于模型加 harness。模型那半 dsh 不碰。
@@ -120,6 +129,8 @@ export function apply(ctx: Context) {
 3. home 级 `$DSH_HOME/cordis.patch.yml`，所有 profile 共享
 4. 命令行里的每个 `--patch <file>`
 
+<Figure src="https://img.lixu.dev/rest/2026/12/rYndkPk.png" alt="dsh 配置叠加顺序：bundle patch、profile、home、命令行四层，后一层按行整值替换前一层" caption="四层叠加顺序：后一层按行整值替换前一层，不做深合并" />
+
 配置改了不生效，先看叠出来的树：
 
 ```bash
@@ -133,15 +144,35 @@ dsh --profile web --dump-default-config           # 只含内置 bundle 层
 
 ## 四种跑法
 
-最直观的是 Web UI，`dsh web` 起服务，工具调用和结果在界面上逐步展开。
+<StepTabs :labels="['Web UI', 'headless', 'SDK', 'ACP']">
 
-脚本和 CI 里用 headless：`dsh --profile headless "跑测试"`。
+<template #step0>
 
-它只把最终答案打到 stdout，推理增量走 stderr，退出码 `0` 是完成、非 0 是失败，也不挂端口。
+最直观的一种：`dsh web` 起服务，工具调用和结果在界面上逐步展开。
 
-要嵌进自己的程序，走 `dsh --profile sdk`，JSON-RPC over stdio。
+</template>
+
+<template #step1>
+
+脚本和 CI 里用：`dsh --profile headless "跑测试"`。
+
+只把最终答案打到 stdout，推理增量走 stderr，退出码 `0` 是完成、非 0 是失败，也不挂端口。
+
+</template>
+
+<template #step2>
+
+嵌进自己的程序：`dsh --profile sdk`，JSON-RPC over stdio。
+
+</template>
+
+<template #step3>
 
 编辑器和别的自动化客户端一般接 `--profile acp`。
+
+</template>
+
+</StepTabs>
 
 ## 加一个自己的工具
 

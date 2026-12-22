@@ -25,6 +25,15 @@ head:
 
 下面依次讲架构、记忆结构、平台接入、安装配置、常驻与调度、硬件选型，以及权限该怎么收。
 
+<QuickTake>
+
+- 网关进程跑在自己机器上，记忆是 `~/.openclaw/memory/` 里的一批 Markdown 文件
+- 多平台可同时接：Telegram 配置最简单，WhatsApp 需扫码，iMessage 依赖一台常开的 Mac
+- 常驻交给 systemd，定时任务用系统 crontab 更稳
+- 只走 API 的话 2C2G 的 VPS 够用，要本地模型才上 Mac mini
+
+</QuickTake>
+
 ## 先确定三条判断
 
 1. **没有云端控制面**：所有逻辑在本机进程里，机器关机它就下线
@@ -40,35 +49,61 @@ head:
 
 代价是权限。它要在本机执行 shell、读写文件、调外部 API，这些能力同时也意味着误操作和提示注入的后果都由你承担。
 
-| 维度 | 网页版对话 | OpenClaw |
-|---|---|---|
-| 入口 | 打开网站或 App | 常用消息应用 |
-| 记忆 | 单次会话 | 本地文件长期保存 |
-| 主动性 | 被动等指令 | cron 主动推送 |
-| 数据位置 | 厂商云端 | 自己的机器 |
+<Compare left="网页版对话" right="OpenClaw">
+
+<template #left>
+
+- 入口：打开网站或 App
+- 记忆：单次会话
+- 主动性：被动等指令
+- 数据位置：厂商云端
+
+</template>
+
+<template #right>
+
+- 入口：常用消息应用
+- 记忆：本地文件长期保存
+- 主动性：cron 主动推送
+- 数据位置：自己的机器
+
+</template>
+
+</Compare>
 
 ## 二、架构：网关是编排器
 
-```
-消息应用 ⇄ OpenClaw Gateway ⇄ AI 模型 + 工具
-```
-
-```mermaid
-graph LR
-    A[WhatsApp/Telegram] -->|消息| B[OpenClaw Gateway]
-    B -->|请求| C[AI 模型]
-    C -->|响应| B
-    B -->|调用| D[工具：浏览器/Shell/API]
-    D -->|结果| B
-    B -->|回复| A
-```
+<Figure src="https://img.lixu.dev/rest/2026/12/XcVdkPk.png" alt="OpenClaw 架构：消息应用经 Gateway 调 AI 模型和工具，再把回复发回消息应用" caption="消息应用 ⇄ Gateway ⇄ AI 模型 / 工具：请求、调用和回复都经过网关" />
 
 一次请求的路径：
 
-1. 消息从平台进来，网关做鉴权（是不是 allowlist 里的用户）
-2. 组装上下文：系统提示、相关记忆文件、可用工具
-3. 调模型；模型返回工具调用就执行，把结果回灌，循环到不再调工具
-4. 输出回到原会话线程
+<StepTabs :labels="['鉴权', '组装上下文', '调模型', '回原会话']">
+
+<template #step0>
+
+消息从平台进来，网关做鉴权（是不是 allowlist 里的用户）。
+
+</template>
+
+<template #step1>
+
+组装上下文：系统提示、相关记忆文件、可用工具。
+
+</template>
+
+<template #step2>
+
+调模型；模型返回工具调用就执行，把结果回灌，循环到不再调工具。
+
+</template>
+
+<template #step3>
+
+输出回到原会话线程。
+
+</template>
+
+</StepTabs>
 
 网关之所以叫网关，是因为它同时管四件事：多平台收件箱、会话状态、定时任务、外部服务连接。主动通知就是「cron 触发 → 走同一条推理链 → 投递到指定会话」。
 

@@ -25,11 +25,13 @@ head:
 
 下面按组成部件、安装、模型与平台配置、调度与并行、部署形态、成本和安全边界的顺序展开。
 
-## 先记住三件事
+<QuickTake>
 
-1. **一个网关进程 + 一份数据目录（`~/.hermes`）** 就是全部状态；备份和迁移只需要搬这个目录
-2. **模型与平台都只是配置项**，`hermes model` 换模型，`hermes gateway setup` 接平台，代码不用动
-3. **权限边界要自己划**，它能执行 shell、读写文件；先在独立机器或容器里跑，再放到有数据的主机
+- 一个网关进程 + 一份数据目录（`~/.hermes`）就是全部状态，备份和迁移只需搬这个目录
+- 模型与平台都只是配置项：`hermes model` 换模型，`hermes gateway setup` 接平台
+- 权限边界要自己划，它能执行 shell、读写文件；先在独立机器或容器里跑
+
+</QuickTake>
 
 ## 一、它是什么
 
@@ -39,14 +41,47 @@ Hermes Agent 是一个自托管的智能体运行时，可以跑在本地、VPS�
 - **有工具**：终端命令、文件读写、浏览器操作、网页抓取、代码执行，都在同一个推理循环里
 - **可沉淀流程**：完成一次复杂任务后，可以把步骤整理成 `SKILL.md` 技能，下次直接按技能执行
 
-| 部件 | 职责 |
-|---|---|
-| Gateway | 接消息平台，维持会话与投递 |
-| 模型层 | 调用所选供应商，支持切换与回退 |
-| 工具层 | 终端、文件、浏览器、搜索等实际动作 |
-| 记忆 | 会话存储、全文检索、用户画像 |
-| 技能库 | 按需加载的 `SKILL.md` 目录 |
-| 调度 | cron 任务，结果投递到指定平台 |
+<Figure src="https://img.lixu.dev/rest/2026/12/rWkdkPk.png" alt="Hermes Agent 的六个部件：消息平台接 Gateway，Gateway 连着模型层、工具层、记忆、技能库和调度" caption="六个部件的关系：Gateway 接消息平台，其余五个部件都在同一个进程里" />
+
+<LayerStack :labels="['Gateway', '模型层', '工具层', '记忆', '技能库', '调度']" hint="点一个部件，看它负责什么">
+
+<template #layer0>
+
+接消息平台，维持会话与投递。
+
+</template>
+
+<template #layer1>
+
+调用所选供应商，支持切换与回退。
+
+</template>
+
+<template #layer2>
+
+终端、文件、浏览器、搜索等实际动作。
+
+</template>
+
+<template #layer3>
+
+会话存储、全文检索、用户画像。
+
+</template>
+
+<template #layer4>
+
+按需加载的 `SKILL.md` 目录。
+
+</template>
+
+<template #layer5>
+
+cron 任务，结果投递到指定平台。
+
+</template>
+
+</LayerStack>
 
 ## 二、安装
 
