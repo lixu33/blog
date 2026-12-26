@@ -307,7 +307,7 @@ export default defineConfig({
         headline: title,
         description: description || pageSiteDesc,
         datePublished: fm.date || '',
-        dateModified: fm.date || '',
+        dateModified: fm.updated || fm.date || '',
         author: { '@type': 'Person', name: authorName },
         publisher: { '@type': 'Person', name: authorName },
         mainEntityOfPage: url,
