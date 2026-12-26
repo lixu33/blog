@@ -1,6 +1,6 @@
 ---
 isTimeLine: true
-title: DeepSeek Harness（dsh）：把 agent 主循环也做成插件的框架
+title: dsh：把 agent 主循环也做成插件
 description: DeepSeek Harness（dsh）把工具注册表、会话、沙箱和 agent 主循环都放进了插件层。这里写它的 Node 版本要求、启动与配置、profile 的叠加顺序、ToolDefinition 怎么写、三档沙箱，以及配置不生效、端口参数报错怎么查。
 date: 2026-11-11
 updated: 2026-11-11
@@ -19,7 +19,7 @@ head:
     content: DeepSeek Harness, dsh, AI Agent, 智能体框架, Cordis, 插件, profile, 沙箱, headless, ToolDefinition, DeepSeek
 ---
 
-# DeepSeek Harness（dsh）：把 agent 主循环也做成插件的框架
+# dsh：把 agent 主循环也做成插件
 
 想给本地 agent 加一个自己的工具，多数时候会卡在同一个地方。
 
