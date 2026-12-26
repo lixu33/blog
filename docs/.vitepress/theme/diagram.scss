@@ -1,0 +1,85 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// 架构图 / 原理图组件（Diagram.vue）：内联 SVG，颜色走主题变量、字体跟随正文
+// 之前是 1504px 的位图，字色/底色跟主题各走各的；改组件后换配色只改变量
+// ─────────────────────────────────────────────────────────────────────────────
+
+.diagram-figure {
+  .dg-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .dg-svg text {
+    font-family: var(--vp-font-family-base);
+    fill: var(--vp-c-text-1);
+  }
+
+  .dg-b {
+    fill: var(--vp-c-bg-soft);
+    stroke: var(--vp-c-divider);
+    stroke-width: 1.5;
+  }
+
+  .dg-ba {
+    stroke: var(--vp-c-brand-1);
+    stroke-width: 2;
+  }
+
+  .dg-bs {
+    stroke: var(--vp-c-text-1);
+    stroke-width: 2.5;
+  }
+
+  .dg-bd {
+    fill: none;
+    stroke: var(--vp-c-divider);
+    stroke-width: 1.5;
+    stroke-dasharray: 8 8;
+  }
+
+  .dg-t {
+    font-size: 32px;
+    font-weight: 600;
+  }
+
+  .dg-t2 {
+    font-size: 28px;
+    font-weight: 600;
+  }
+
+  .dg-t3 {
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .dg-s {
+    font-size: 22px;
+    fill: var(--vp-c-text-3);
+  }
+
+  .dg-n {
+    font-size: 22px;
+    font-weight: 700;
+    fill: var(--vp-c-brand-1);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  .dg-l {
+    font-size: 20px;
+    fill: var(--vp-c-text-3);
+  }
+
+  .dg-a {
+    fill: none;
+    stroke: var(--vp-c-brand-1);
+    stroke-opacity: 0.5;
+    stroke-width: 2;
+    marker-end: url(#dga);
+  }
+
+  .dg-ah {
+    fill: var(--vp-c-brand-1);
+    fill-opacity: 0.5;
+  }
+}

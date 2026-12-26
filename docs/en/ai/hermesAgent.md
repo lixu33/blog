@@ -51,7 +51,7 @@ Compared with web-based chat products, I think the differences come down to thre
 - Tools: terminal commands, file reads/writes, browser operations, web scraping, and code execution all live in the same reasoning loop
 - Processes can be captured: after completing a complex task, organize the steps into `SKILL.md` and execute them directly as a skill next time
 
-<Figure src="/figures/hermes-parts.png" alt="Hermes Agent's six components: messaging platforms connect to the Gateway, which connects to the model layer, tool layer, memory, skill library, and scheduler" caption="Relationships among the six components: the Gateway connects to messaging platforms, and the other five components live in the same process" />
+<Diagram name="hermes-parts" caption="Relationships among the six components: the Gateway connects to messaging platforms, and the other five components live in the same process" />
 
 <LayerStack :labels="['Gateway', 'Model Layer', 'Tool Layer', 'Memory', 'Skill Library', 'Scheduler']" hint="Click a component to see what it is responsible for">
 

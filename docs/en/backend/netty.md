@@ -46,7 +46,7 @@ Below, we follow the path of a single connection: component responsibilities, th
 
 ## How data flows after a connection is established
 
-<Figure src="/figures/netty-flow.png" alt="Data flow in Netty after a connection is established: the boss EventLoopGroup accepts the connection, the worker EventLoopGroup assigns an EventLoop, the Channel registers with the Selector and then passes through the inbound and outbound Handler chains of the ChannelPipeline" caption="From accept to Pipeline: first row left to right, second row right to left" />
+<Diagram name="netty-flow" caption="From accept to Pipeline: first row left to right, second row right to left" />
 
 - The EventLoop in the boss group handles `OP_ACCEPT` and obtains the new connection.
 - The new `Channel` gets an EventLoop from the worker group and registers with that EventLoop's `Selector`.

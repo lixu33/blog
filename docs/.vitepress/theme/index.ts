@@ -4,6 +4,7 @@ import TimelineArchive from './TimelineArchive.vue'
 import ReadingProgress from './ReadingProgress.vue'
 import QuickTake from './components/QuickTake.vue'
 import Figure from './components/Figure.vue'
+import Diagram from './components/Diagram.vue'
 import StepTabs from './components/StepTabs.vue'
 import Steps from './components/Steps.vue'
 import LayerStack from './components/LayerStack.vue'
@@ -25,6 +26,9 @@ import './article.scss'
 
 // C2 全站小修（导航条、导语宋体）
 import './c2.scss'
+
+// 架构图/原理图组件（内联 SVG）
+import './diagram.scss'
 
 // 看板娘菜单图标收口到同源。
 // l2d-widget 把菜单的 icon 字段（'mdi:bed'）硬编码成 `https://api.iconify.design/<prefix>/<name>.svg`
@@ -412,6 +416,7 @@ export default {
     // 文章组件库（Phase 2）：md 里直接写 <QuickTake> / <StepTabs> 等
     app.component('QuickTake', QuickTake)
     app.component('Figure', Figure)
+    app.component('Diagram', Diagram)
     app.component('StepTabs', StepTabs)
     app.component('Steps', Steps)
     app.component('LayerStack', LayerStack)

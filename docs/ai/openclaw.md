@@ -91,7 +91,7 @@ head:
 
 ## 网关是编排器
 
-<Figure src="/figures/openclaw-arch.png" alt="OpenClaw 架构：消息应用经 Gateway 调 AI 模型和工具，再把回复发回消息应用" caption="消息应用 ⇄ Gateway ⇄ AI 模型 / 工具：请求、调用和回复都经过网关" />
+<Diagram name="openclaw-arch" caption="消息应用 ⇄ Gateway ⇄ AI 模型 / 工具：请求、调用和回复都经过网关" />
 
 一次请求的路径：
 
@@ -129,7 +129,7 @@ head:
 
 本地运行时的数据边界：
 
-<Figure src="/figures/openclaw-boundary.png" alt="OpenClaw 数据边界：网关、文件系统和本地库在你的设备上，模型调用出网到云端模型服务" caption="数据边界：网关、文件系统、本地库在本机，模型调用走 API 出网" />
+<Diagram name="openclaw-boundary" caption="数据边界：网关、文件系统、本地库在本机，模型调用走 API 出网" />
 
 模型调用仍然出网，除非换成本地模型。
 

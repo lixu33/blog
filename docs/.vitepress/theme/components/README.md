@@ -23,7 +23,15 @@
 <Figure src="/wide.png" caption="宽幅图注" wide />
 ```
 
-`wide` 在桌面端左右各溢出正文栏 96px。普通 `![](src)` 也会被 markdown 规则包成同一套 `.md-figure`（图注取 alt），但不会宽幅；文章里统一用 `<Figure>`（唯一写法，别两套混用）。
+`wide` 在桌面端左右各溢出正文栏 96px。普通 `![](src)` 也会被 markdown 规则包成同一套 `.md-figure`（图注取 alt），但不会宽幅；照片类统一用 `<Figure>`（唯一写法，别两套混用）。
+
+## Diagram — 架构图 / 原理图（内联 SVG）
+
+```md
+<Diagram name="dsh-layers" caption="四层叠加顺序：后一层按行整值替换前一层，不做深合并" />
+```
+
+`name` 可选：`dsh-layers`、`openclaw-arch`、`openclaw-boundary`、`skills-flow`、`hermes-parts`、`netty-flow`。输出内联 `<svg>`：颜色走 `--vp-c-*` 变量、字体跟正文（不是位图，不随主题掉队）。样式在 `theme/diagram.scss`，改图改 `components/Diagram.vue`。图表一律用它，别再用 PNG。
 
 ## StepTabs — 分步 tab 演示
 

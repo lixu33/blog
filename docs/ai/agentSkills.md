@@ -87,7 +87,7 @@ Skills 用「按需读取」解决这个问题。
 
 ## 加载流程
 
-<Figure src="/figures/skills-loading.png" alt="Skills 加载流程：用户请求先看技能列表，描述匹配才读 SKILL.md 正文，引用其他文件时按需读取，最后按步骤执行" caption="技能按需加载：描述不匹配就走普通对话，匹配才读正文" />
+<Diagram name="skills-flow" caption="技能按需加载：描述不匹配就走普通对话，匹配才读正文" />
 
 描述写清楚「什么时候用」，决定要不要读正文。
 
