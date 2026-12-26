@@ -25,7 +25,6 @@ const blogTheme = getThemeConfig({
   },
   // 开启RSS支持
   RSS,
-  mermaid: true,
   // 页脚
   footer: {
     copyright: copyright
@@ -49,21 +48,6 @@ const blogTheme = getThemeConfig({
     },
     label: '评论',
     mobileMinify: false,
-  },
-  // 首页布局：split 分栏头像 + 数据分析卡片（文章总数/本月更新/本周更新）
-  home: {
-    avatarMode: 'split',
-    analysis: {
-      articles: {
-        title: ['文章总数', '本月更新', '本周更新']
-      }
-    }
-  },
-  // 首页标签云：45 个标签，默认显示 32 个与最后一篇文章底部对齐（不含分页）
-  // limit + 主题自带的「展开」按钮：默认只显示最常用的 32 个（最常用优先）
-  homeTags: {
-    limit: 32,
-    sort: 'desc'
   },
   // 文章底部打赏按钮
   // 主题默认在**所有文档页**的 doc-after 插槽渲染（BlogApp.vue），所以时间线、分类目录页等
