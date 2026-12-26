@@ -215,5 +215,5 @@ Use `docker history <image>` to see how large each layer is; to drill down to sp
 
 - [Docker build best practices](https://docs.docker.com/build/building/best-practices/)
 - [Dockerfile reference](https://docs.docker.com/reference/dockerfile/)
-- [overlay2 storage driver](https://docs.docker.com/engine/storage/drivers/overlay2/)
+- [overlay2 storage driver](https://docs.docker.com/engine/storage/drivers/overlayfs-driver)
 - [docker container run command reference](https://docs.docker.com/reference/cli/docker/container/run/)

@@ -215,5 +215,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 
 - [Docker 构建最佳实践](https://docs.docker.com/build/building/best-practices/)
 - [Dockerfile 参考](https://docs.docker.com/reference/dockerfile/)
-- [overlay2 存储驱动](https://docs.docker.com/engine/storage/drivers/overlay2/)
+- [overlay2 存储驱动](https://docs.docker.com/engine/storage/drivers/overlayfs-driver)
 - [docker container run 命令参考](https://docs.docker.com/reference/cli/docker/container/run/)

@@ -271,6 +271,6 @@ Add a license as needed; MIT is the most common.
 ## References
 
 - [Claude Code documentation](https://docs.anthropic.com)
-- [Anthropic: Introduction to Agent Skills](https://www.anthropic.com/news/agent-skills)
+- [Anthropic: Introduction to Agent Skills](https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills)
 - [Model Context Protocol](https://modelcontextprotocol.io)
 - [Official MCP server list](https://github.com/modelcontextprotocol/servers)

@@ -271,6 +271,6 @@ README 里补三段：依赖、配置项（环境变量）、一个最小示例�
 ## 参考
 
 - [Claude Code 文档](https://docs.anthropic.com)
-- [Anthropic：Agent Skills 介绍](https://www.anthropic.com/news/agent-skills)
+- [Anthropic：Agent Skills 介绍](https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills)
 - [Model Context Protocol](https://modelcontextprotocol.io)
 - [MCP 官方服务器列表](https://github.com/modelcontextprotocol/servers)
