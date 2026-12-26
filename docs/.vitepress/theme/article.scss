@@ -39,6 +39,16 @@
     text-wrap: pretty;
   }
 
+  // 标题不拆词：中文标题放不下时只在空格 / 标点处断。
+  // text-wrap: balance 在桌面上会把「上手」拆成「上 / 手」（实测），keep-all 能挡住；
+  // 全站扫过：5 篇 H1 断行变顺，无横向溢出。
+  h1,
+  h2,
+  h3,
+  h4 {
+    word-break: keep-all;
+  }
+
   // 汉字与西文/数字相邻时自动留约 1/4 字空隙（Chrome 140+ / Safari 18.4+）
   text-autospace: normal;
 
