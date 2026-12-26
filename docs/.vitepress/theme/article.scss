@@ -17,6 +17,39 @@
     line-height: 1.8;
   }
 
+  // ── 排版细节（参考 cuvii.dev/notes/zh/typography）────────────────────────
+  // 标题折行尽量等长（避免末行孤字）；只在桌面开——手机上 balance
+  // 会把中文词从中间拆开（如「主循环」→「主 / 循环」），默认断行反而更顺
+  @media (min-width: 768px) {
+    h1,
+    h2,
+    h3,
+    h4 {
+      text-wrap: balance;
+    }
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  // 汉字与西文/数字相邻时自动留约 1/4 字空隙（Chrome 140+ / Safari 18.4+）
+  text-autospace: normal;
+
+  pre,
+  code {
+    text-autospace: no-autospace;
+  }
+
+  h3 {
+    letter-spacing: -0.01em;
+  }
+
+  // 表格数字按等宽对齐
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
   // ── 大标题 ────────────────────────────────────────────────────────────
   h1 {
     font-size: 30px;
