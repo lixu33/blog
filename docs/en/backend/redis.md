@@ -1,7 +1,7 @@
 ---
 isTimeLine: true
-title: Redis Principles and High Availability Solutions
-description: "Redis command execution model, SDS and listpack encodings, RDB/AOF persistence, and the leader election conditions and data-loss boundaries of the three high-availability solutions: master-replica, Sentinel, and Cluster. Includes 6.0 multithreaded I/O, 7.0 ziplist retirement, and changes to the AOF multi-file format."
+title: Redis Internals and High Availability Solutions
+description: "Redis command execution model, SDS and listpack encodings, RDB/AOF persistence, and the leader-election conditions and data-loss boundaries of the three high-availability schemes: primary-replica, Sentinel, and Cluster. Includes the 6.0 multithreaded I/O, the 7.0 retirement of ziplist, and changes to the AOF multi-file format."
 date: 2024-10-14
 updated: 2026-10-31
 tags:
@@ -15,26 +15,32 @@ categories:
 head:
 - - meta
   - name: keywords
-    content: Redis,In-memory database,High performance,High Availability,SDS,listpack,Compressed list,Hash slot,Cluster,Sentinel
-translatedFrom: 31d586a2072f84b1
+    content: Redis,In-memory database,High performance,High Availability,SDS,listpack,ziplist,hash slot,Cluster,Sentinel
+translatedFrom: 6bcd3a2397289279
 ---
-# Redis Principles and High-Availability Solutions
+# Redis Internals and High Availability Solutions
 
-A cache hit rate dropping below 90%, clients still connecting to the old master after Sentinel failover, and multi-key commands reporting `CROSSSLOT` after Cluster scaling—the root causes of all three lie in the execution model, replication method, and sharding rules, not in business code.
+The root causes of the following three issues are the execution model, replication method, and sharding rules, not business code: cache hit rate dropping below 90%, clients still connecting to the old master after a Sentinel failover, and multi-key commands returning `CROSSSLOT` after Cluster scaling.
 
-The following explains in the order of "how commands are executed → what encoding the data uses → how it is persisted and replicated → the conditions and costs of the three high-availability solutions." Each section ends with the corresponding configuration items.
+This will cover, in order, how commands are executed, what encoding data uses, how data is persisted and replicated, and the conditions and costs of the three high-availability solutions.
 
-## Three Things to Remember First
+The corresponding configuration items are listed at the end of each section.
 
-1. **Single-threaded refers to command execution**. Network reads and writes can be multi-threaded since 6.0, but a command still exclusively occupies the main thread from parsing to completion; a slow command blocks the entire instance.
-2. **7.0 is a watershed**: `ziplist` was replaced by `listpack`, AOF changed to multiple files (base + incr + manifest), and cluster slot-related commands did not change.
-3. **Cluster has only 16384 slots, and replication is asynchronous**. The primary node can return once the write is acknowledged, so writes at the instant of failover cannot be guaranteed not to be lost.
+## First, Distinguish Three Things
 
-## 1. Execution Model
+1. Single-threaded refers to command execution. Since 6.0, network reads and writes can be multi-threaded, but a command still exclusively occupies the main thread from parsing to completion, so a slow command blocks the entire instance.
+2. 7.0 is a watershed. `ziplist` was replaced by `listpack`, AOF changed to multiple files (base + incr + manifest), and commands related to cluster slots have not changed.
+3. Cluster has only 16384 slots, and replication is asynchronous. The master returns after acknowledging a write locally, so writes at the instant of failover cannot be guaranteed not to be lost.
 
-### 1.1 Event Loop and I/O Multiplexing
+## Execution Model
 
-Redis uses a single event loop to listen to all client connections simultaneously (`epoll` on Linux), turning "readable," "writable," and "timed tasks" into event callbacks. This lets a single thread handle tens of thousands of connections, eliminating the stack and context-switching overhead of one thread per connection.
+### Event Loop and I/O Multiplexing
+
+Redis uses one event loop to monitor all client connections simultaneously; on Linux, this is `epoll`.
+
+Readable, writable, and scheduled tasks are all converted into event callbacks.
+
+This allows a single thread to handle tens of thousands of connections, eliminating the stack and context-switching overhead of one thread per connection.
 
 ```c
 int main(int argc, char **argv) {
@@ -45,33 +51,50 @@ int main(int argc, char **argv) {
 }
 ```
 
-The order inside `aeMain` is: process expired time events → block waiting for file events → process file events → process `beforeSleep` (flush the AOF buffer to disk, process cluster messages, etc.).
+In the `aeMain` loop, expired time events are processed first, then it blocks waiting for file events, then processes file events, and finally runs `beforeSleep`.
 
-### 1.2 Multi-threaded I/O After 6.0
+`beforeSleep` flushes the AOF buffer to disk and also handles cluster messages.
 
-`io-threads` defaults to 1 (i.e., disabled). When set to 4, command reading, protocol parsing, and reply writing are distributed across multiple threads, but **command execution remains single-threaded**, so there is no need to consider concurrency safety for data structures.
+### Multithreaded I/O After 6.0
 
-The benefit of increasing it only appears when network I/O becomes the bottleneck (typically when a single instance reaches over 150,000 QPS, CPU is saturated, but `used_cpu_sys` accounts for a high proportion). In purely memory-operation-intensive scenarios, increasing it instead adds thread synchronization overhead:
+`io-threads` defaults to 1, meaning it is disabled.
+
+When set to 4, command reading, protocol parsing, and reply write-back are distributed across multiple threads.
+
+Command execution remains single-threaded, so there is no need to consider concurrency safety of data structures.
+
+The benefit appears only when network I/O becomes the bottleneck.
+
+This is typically when a single instance exceeds 150k QPS, CPU is saturated, but `used_cpu_sys` accounts for a high proportion.
+
+In scenarios dominated by pure in-memory operations, increasing it instead adds thread synchronization overhead.
 
 ```properties
 io-threads 4
 io-threads-do-reads yes
 ```
 
-### 1.3 Which Operations Block the Main Thread
+### Which Operations Block the Main Thread
 
-| Operation | Reason for Blocking |
-|---|---|
-| `KEYS *`, `HGETALL` on a large hash | Traverses all elements at once, O(N) |
-| `DEL` on a large key | The time to free memory is spent on the caller's thread |
-| `FLUSHALL`, `SAVE` | Full traversal / synchronous disk write |
-| Lua script execution exceeding `lua-time-limit` | Scripts cannot be interrupted; only `SCRIPT KILL` is possible (when no data has been written) |
+`KEYS *` and `HGETALL` on a large hash traverse all elements at once, with O(N) complexity.
 
-For deleting large keys, use `UNLINK` instead (reclaimed by a background thread); for traversal, use `SCAN` instead (cursor-based, returning only a small amount each time). Eviction when `used_memory > maxmemory` is also done on the main thread, and the sample count is controlled by `maxmemory-samples`.
+For `DEL` of a large key, the time spent freeing memory is incurred in the calling thread.
 
-## 2. Objects and Encodings
+`FLUSHALL` and `SAVE` perform a full traversal or synchronous disk flush.
 
-All values are wrapped as `robj`; `type` is the logical type (string/list/hash/set/zset), and `encoding` is the actual memory layout:
+When a Lua script runs beyond `lua-time-limit`, it cannot be interrupted; only `SCRIPT KILL` can be used, and only if the script has not written data.
+
+Use `UNLINK` to delete large keys, reclaiming memory in a background thread.
+
+Use `SCAN` for traversal; it is cursor-based and returns only a small batch at a time.
+
+Eviction when `used_memory > maxmemory` also happens on the main thread, and the sample count is controlled by `maxmemory-samples`.
+
+## Objects and Encodings
+
+All values are wrapped as `robj`.
+
+`type` is the logical type, with five kinds: string, list, hash, set, and zset; `encoding` is the actual memory layout.
 
 ```c
 struct redisObject {
@@ -83,37 +106,61 @@ struct redisObject {
 };
 ```
 
-`refcount` allows integers from 0 to 9999 to share the same object, and `OBJECT ENCODING key` directly shows the current encoding of a key.
+`refcount` lets integers from 0 to 9999 share the same object.
 
-### 2.1 Encodings and Thresholds for Small Collections
+`OBJECT ENCODING key` directly shows the current encoding of a key.
+
+### Encodings and Thresholds for Small Collections
+
+Parameters containing `max-listpack` control which encoding small collections use:
 
 | Type | Small-collection encoding | Threshold parameter |
 |---|---|---|
-| string | `int` / `embstr` | Uses `embstr` within 44 bytes |
+| string | `int` / `embstr` | use `embstr` within 44 bytes |
 | hash | `listpack` | `hash-max-listpack-entries` |
 | list | `quicklist` (nodes are listpack) | `list-max-listpack-size` |
 | set | `intset` (all integers) | `set-max-intset-entries` |
 | zset | `listpack` | `zset-max-listpack-entries` |
 
-When the threshold is exceeded or an element length exceeds the limit (`*-max-listpack-value`, default 64), it converts to a regular structure such as `hashtable` / `skiplist`. **The conversion is one-way**; even if elements are deleted below the threshold, it will not convert back. This is also why "after writing hundreds of thousands of fields into a hash, memory multiplies several times."
+Once the threshold is exceeded or an element's length exceeds the limit, it is converted to a regular structure.
 
-### 2.2 listpack and the Retired ziplist
+The element length limit is controlled by `*-max-listpack-value`, with a default of 64; the structure is converted to `hashtable`, `skiplist`, etc.
 
-Starting with Redis 7.0, the small-collection encoding for hash and zset changed to `listpack`; starting with 7.2, the quicklist nodes for list were also unified as listpack, and `ziplist` remains only in the old RDB compatibility read path. `listpack` removes `ziplist`'s `zltail` field and the `prevlen` chain length, so there is no cascading update problem.
+The conversion is one-way; even if deletions bring the size below the threshold, it will not convert back.
 
-The `listpack` layout:
+This is also why memory can multiply several times after hundreds of thousands of fields are written to a hash.
+
+### listpack and the Retired ziplist
+
+Starting with Redis 7.0, the small-collection encoding for hash and zset changed to `listpack`.
+
+Starting with 7.2, quicklist nodes for list were also unified as listpack.
+
+`ziplist` remains only in the legacy RDB compatibility read path.
+
+`listpack` removes `ziplist`'s `zltail` field and the chained `prevlen` length, so there is no cascading update problem.
+
+The layout of `listpack`:
 
 ```
 <total-bytes><num-elements><entry>...<entry><0xFF>
 ```
 
-Each entry consists of "encoding byte + data + variable-length backlen." `backlen` records its own length and is used for reverse traversal, replacing the `prevlen` in ziplist that causes cascading updates.
+Each entry consists of an encoding byte, data, and a variable-length `backlen`.
 
-Its memory-saving principle: integers are encoded according to their actual size (7-bit, 13-bit, 16/24/32/64-bit), strings omit pointers and struct headers, and elements are stored contiguously without fragmentation. The cost is that insertion and deletion require O(N) memory moves, so it is only used for small collections.
+`backlen` records its own length and is used for backward traversal, replacing the `prevlen` in ziplist that caused cascading updates.
 
-## 3. Strings: SDS
+The memory-saving principle is that integers are encoded according to their actual size, with 7-bit, 13-bit, and 16/24/32/64-bit variants.
 
-Redis does not use C strings directly. After 3.2, there are five header types—`sdshdr5/8/16/32/64`—chosen by length, selecting the smallest one as needed:
+Strings drop pointers and the struct header, and elements are stored contiguously without fragmentation.
+
+The cost is O(N) memory movement for insertion and deletion, so it is used only for small collections.
+
+## Strings: SDS
+
+Redis does not use C strings directly.
+
+Since 3.2, headers are divided by length into five types, `sdshdr5/8/16/32/64`, and the smallest one is chosen as needed:
 
 ```c
 struct __attribute__ ((__packed__)) sdshdr8 {
@@ -126,62 +173,94 @@ struct __attribute__ ((__packed__)) sdshdr8 {
 
 This brings four properties:
 
-1. `len` is directly available, so `STRLEN` is O(1); there is no need to scan to `\0` as in C.
-2. Before appending, it checks `alloc` and expands if there is not enough space, so it will not overflow.
-3. Expansion uses preallocation (double when less than 1MB; reserve an extra 1MB when greater than 1MB), and with `alloc` recording capacity, the number of `realloc` calls for consecutive `APPEND` operations is greatly reduced.
-4. Length is determined by `len` rather than `\0`, so arbitrary binary data can be stored, including `\0`.
+1. `len` is directly available, so `STRLEN` is O(1), without needing to scan to `\0` as in C.
+2. Before appending, `alloc` is checked; if insufficient, the buffer is expanded, so there is no out-of-bounds access.
+3. Expansion uses preallocation (doubling when less than 1MB, and reserving an extra 1MB when greater than 1MB); together with `alloc` recording capacity, this greatly reduces the number of `realloc` calls for consecutive `APPEND` operations.
+4. Length is determined by `len` rather than `\0`, so arbitrary binary data, including `\0`, can be stored.
 
-`embstr` places `robj` and `sdshdr8` in one contiguous memory block allocated at once, used when the length is ≤44 bytes, saving one `malloc`; beyond that, `raw` is used, with `ptr` pointing separately to the SDS.
+`embstr` allocates `robj` and `sdshdr8` together in one contiguous block in a single allocation.
 
-## 4. Persistence
+It is used when the length is ≤44 bytes, saving one `malloc`.
 
-| Method | Trigger | Loss window |
-|---|---|---|
-| RDB | `save` rules / `BGSAVE` | Between two snapshots |
-| AOF (`everysec`) | Flush to disk every second | About 1 second |
-| RDB + AOF mixed | AOF rewrite starts with RDB | About 1 second |
+Above that, `raw` is used, with `ptr` pointing separately to the SDS.
 
-### 4.1 RDB and the Cost of fork
+## Persistence
 
-`BGSAVE` forks a child process to write the snapshot while the parent process continues serving, sharing memory pages via COW (copy-on-write). The more frequent the writes, the more pages need to be copied, and the memory peak may approach twice the normal amount, so when configuring `maxmemory`, leave headroom for fork.
+There are three persistence modes: RDB, AOF, and a hybrid of both.
 
-`SAVE` is synchronous and blocks the entire instance until writing is complete; in production, use only `BGSAVE`.
+RDB is triggered by `save` rules or `BGSAVE`, and the loss window is between two snapshots.
 
-### 4.2 AOF's Multi-file Format
+AOF flushes once per second under `everysec`, losing at most about 1 second.
 
-Before 7.0, AOF was a single file, and rewriting relied on `aof-rewrite-incremental-fsync` to mitigate disk jitter. Starting with 7.0, it changed to three parts under the `appenddirname` directory:
+Hybrid mode starts with RDB during AOF rewrite, and its loss window is likewise about 1 second.
+
+### RDB and the Cost of fork
+
+`BGSAVE` forks a child process to write the snapshot while the parent continues serving, sharing memory pages via COW (copy-on-write).
+
+The more frequent the writes, the more pages need to be copied, and the memory peak may approach double.
+
+Therefore, when configuring `maxmemory`, leave headroom for fork.
+
+`SAVE` is synchronous and blocks the entire instance until it finishes; in production, use only `BGSAVE`.
+
+### Multi-File Format of AOF
+
+Before 7.0, AOF was a single file, and rewrite relied on `aof-rewrite-incremental-fsync` to mitigate disk jitter.
+
+Starting with 7.0, it changed to three parts under the `appenddirname` directory:
 
 - `*.base.rdb`: the base snapshot generated by rewrite (RDB format)
 - `*.incr.aof`: incremental commands
 - `*.manifest`: records which files are currently in use
 
-The benefit is that rewriting no longer requires renaming a large file, and there is no longer the problem of "a failed rewrite making AOF unavailable." Among the three values of `appendfsync`, `always` fsyncs every command (throughput drops by an order of magnitude), `everysec` is the default and recommended compromise, and `no` leaves the timing of flushing to disk to the kernel.
+The benefit is that rewrite no longer needs to rename large files.
 
-## V. High Availability
+There is also no longer the problem of AOF becoming unavailable due to a failed rewrite.
 
-### 5.1 Master-Replica Replication
+`appendfsync` has three values: `always` fsyncs every command, reducing throughput by an order of magnitude.
 
-After a replica executes `REPLICAOF host port`, it goes through three steps: establish a connection and `PING` → authenticate, send `REPLCONF` to get the `runid` and `offset` → `PSYNC`.
+`everysec` is the default and recommended compromise, while `no` leaves flush timing to the kernel.
 
-- If the `runid` matches and the offset is still within the master's `repl-backlog` (ring buffer, size `repl-backlog-size`) range, **incremental synchronization** is used, and only the missing commands are sent
-- Otherwise, **full synchronization** is used: the master runs `BGSAVE` to generate and transfer an RDB, new writes during this period are buffered in the client buffer, and are sent after the RDB transfer completes
+## High Availability
 
-Replication is **asynchronous**: the master returns to the client after executing the command and does not wait for replica acknowledgment. If the network jitters or a replica is blocked for longer than `repl-backlog-size`, it degrades to full synchronization. This is a common cause of "replication lag suddenly increases and network traffic saturates"; increasing `repl-backlog-size` can mitigate it.
+### Master-Replica Replication
 
-### 5.2 Sentinel
+After a replica executes `REPLICAOF host port`, it goes through three steps.
 
-Sentinel itself is a standalone process, usually deployed as 3 or 5 instances, monitoring masters and replicas, performing failover, and providing clients with the new master address.
+Establish a connection and `PING`, then authenticate, send `REPLCONF` to obtain the `runid` and `offset`, and finally issue `PSYNC`.
 
-Detection has two layers: if a single Sentinel cannot ping within `down-after-milliseconds`, it marks **subjective down** (SDOWN); only when `quorum` Sentinels all agree is it marked **objective down** (ODOWN) and an election is triggered.
+- If the `runid` matches and the offset is still within the master's `repl-backlog` (a ring buffer sized by `repl-backlog-size`), incremental synchronization is used, resending only the missing commands.
+- Otherwise, full synchronization is used: the master runs `BGSAVE` to generate and transfer an RDB file. New writes during this period are buffered in the client buffer and sent after the RDB transfer completes.
 
-Two easy misconfigurations:
+Replication is asynchronous; the master returns to the client after executing a command without waiting for replica acknowledgment.
 
-- `quorum` only determines "when to mark down"; **actually performing failover requires a majority of Sentinels to elect a leader** (N/2+1), so with 3 Sentinels and `quorum` set to 2, if 2 go down, failover still cannot occur
-- After failover, if the old master recovers, it is demoted to a replica, but if clients have cached the address, they need Sentinel awareness or the client library's subscription mechanism to update; otherwise they will keep writing to the old master
+Network jitter or a replica being blocked long enough to exceed `repl-backlog-size` will degrade replication to a full sync.
 
-### 5.3 Cluster
+This is a common cause of sudden replication lag and saturated network traffic. Increasing `repl-backlog-size` can mitigate it.
 
-Cluster shards by slot: 16384 slots are evenly distributed among master nodes, and each master has several replicas. The slot count is fixed at 16384 rather than a larger number because nodes exchange slot bitmaps via gossip, and bitmap size directly affects heartbeat packet size.
+### Sentinel
+
+Sentinel is itself an independent process, usually deployed as 3 or 5 instances. It monitors masters and replicas, performs failover, and provides clients with the new master address.
+
+Detection has two layers.
+
+A single Sentinel marks the master subjectively down (SDOWN) if it cannot ping it within `down-after-milliseconds`.
+
+Only when `quorum` Sentinels agree is it marked objectively down (ODOWN) and an election triggered.
+
+There are two easy misconfigurations:
+
+- `quorum` only determines when to declare the master down; actual failover requires a majority of Sentinels to elect a leader (N/2+1). So with 3 Sentinels and `quorum` set to 2, if 2 Sentinels go down, failover still cannot happen.
+- After failover, the old master is demoted to a replica when it recovers. If clients cache the address, they need Sentinel awareness or the client library's subscription mechanism to update it; otherwise they will keep writing to the old master.
+
+I calculate `quorum` and the majority required for leader election separately; do not mix these two numbers.
+
+### Cluster
+
+Cluster shards by slot. The 16,384 slots are evenly distributed among masters, and each master has several replicas.
+
+The slot count is fixed at 16,384 rather than a larger number because nodes exchange slot bitmaps via gossip, and the bitmap size directly affects heartbeat packet size.
 
 ```c
 unsigned int keyHashSlot(char *key, int keylen) {
@@ -189,47 +268,68 @@ unsigned int keyHashSlot(char *key, int keylen) {
 }
 ```
 
-Note that it is **CRC16 followed by bitwise AND with 16383**, not "hash the key and then take modulo." Bitwise AND requires the slot count to be a power of 2, which is also the origin of 16384.
+Note that this is bitwise AND with 16383 after CRC16, not hashing the key and then taking a modulo.
 
-**hash tag**: if a key contains `{...}`, only the part inside the braces is used for CRC16. `{user:1}:name` and `{user:1}:age` fall into the same slot. Multi-key commands (`MGET`, `SUNION`, Lua, transactions) must rely on this to ensure they are in the same slot; otherwise they report `CROSSSLOT Keys in request don't hash to the same slot`.
+Bitwise AND requires the slot count to be a power of two, which is where 16,384 comes from.
 
-Complete conditions for failover:
+The hash tag rule is: if the key contains `{...}`, only the part inside the braces is used for CRC16.
 
-1. A replica has lost contact with its master for longer than `cluster-node-timeout`, and the master is marked `FAIL` by a majority of slot-holding masters
-2. The replica checks whether its own data is too stale (`cluster-replica-validity-factor`); if too stale, it does not participate in the election
-3. It canvasses votes from slot-holding masters and, **upon obtaining a majority**, is promoted and takes over the original master's slots
-4. The remaining replicas switch to replicating the new master
+`{user:1}:name` and `{user:1}:age` land in the same slot.
 
-If only one master is down but the cluster as a whole loses the majority of masters (for example, 2 masters out of 3 masters and 3 replicas go down), the cluster stops serving and reports `CLUSTERDOWN`. This is the behavior of `cluster-require-full-coverage yes` (the default).
+Multi-key commands (`MGET`, `SUNION`, Lua, transactions) must use hash tags to ensure they land in the same slot; otherwise they report `CROSSSLOT Keys in request don't hash to the same slot`.
 
-### 5.4 Consistency Boundaries
+There are four full conditions for failover:
 
-Redis replication is asynchronous, so writes on the master that have not yet been synchronized at the moment of failure will be lost. `WAIT` can block the client until a specified number of replicas acknowledge:
+1. The replica has lost contact with its master for longer than `cluster-node-timeout`, and the master is marked `FAIL` by a majority of slot-owning masters.
+2. The replica checks whether its own data is too stale (`cluster-replica-validity-factor`); if it is too stale, it does not participate in the election.
+3. It solicits votes from slot-owning masters; if it gets a majority, it is promoted and takes over the original master's slots.
+4. The remaining replicas switch to replicating the new master.
+
+When a single master goes down but the cluster as a whole loses the majority of masters, the cluster stops serving and reports `CLUSTERDOWN`.
+
+For example, in a 3-master, 3-replica cluster with 2 masters down, this is the behavior of `cluster-require-full-coverage yes` (the default).
+
+### Consistency Boundaries
+
+Redis replication is asynchronous; writes on the master that have not yet been synchronized at the moment of failure will be lost.
+
+`WAIT` can block the client until the specified number of replicas acknowledge:
 
 ```redis
 SET key value
 WAIT 1 0
 ```
 
-It returns the number of replicas that actually acknowledged; `0` means no timeout is set. However, it only guarantees "reached N replicas," not persistence to disk; and if one of these replicas is promoted to master, writes on the remaining replicas may still be rolled back (`min-replicas-to-write` only rejects writes and does not change replication semantics). In scenarios requiring strong consistency, the decision basis should be placed in storage that supports consensus.
+It returns the number of replicas that actually acknowledged; `0` means no timeout.
 
-## VI. Common Issue Reference
+However, it only guarantees that writes have reached N replicas, not that they have been persisted to disk.
 
-| Symptom | Common Cause |
-|---|---|
-| Occasional timeouts, records in `SLOWLOG` | `DEL`/`HGETALL` on a big key, or a full scan with `KEYS` |
-| Memory keeps rising, `MEMORY USAGE` spikes | A small collection's encoding converts to hashtable, or a large element is put into a listpack |
-| Replication lag suddenly increases, traffic doubles | Full synchronization, insufficient `repl-backlog-size`, or a blocked replica |
-| Sentinel does not fail over | Not enough Sentinels for a majority, or `quorum` is misconfigured relative to the number of instances |
-| `CROSSSLOT` / `MOVED` loop | Multi-key commands do not use hash tags; the client does not handle redirection |
-| `OOM command not allowed` | `maxmemory` is full and `maxmemory-policy` is `noeviction` |
+If one of these replicas is promoted to master, writes on the other replicas may still be rolled back.
+
+`min-replicas-to-write` only rejects writes; it does not change replication semantics.
+
+For scenarios requiring strong consistency, I would place the source of truth in storage that supports consensus.
+
+## Common Issue Reference
+
+Occasional timeouts with entries in `SLOWLOG` are commonly caused by `DEL` or `HGETALL` on a large key, or a full scan with `KEYS`.
+
+Continuously rising memory and a sudden jump in `MEMORY USAGE` are commonly caused by a small collection's encoding converting to a hashtable, or large elements being put into a listpack.
+
+A sudden increase in replication lag and doubled traffic are commonly caused by a full sync, an insufficient `repl-backlog-size`, or a blocked replica.
+
+If Sentinel does not fail over, check whether the number of Sentinels is below a majority, or whether `quorum` is misconfigured relative to the instance count.
+
+For `CROSSSLOT` or `MOVED` loops, check whether multi-key commands use a hash tag and whether the client handles redirects.
+
+`OOM command not allowed` means `maxmemory` is exhausted and `maxmemory-policy` is `noeviction`.
 
 ## Related Reading
 
-- [Kafka Storage and Replication Mechanisms](/en/backend/kafka): an asynchronous message path beyond caching
-- [Spring Boot Auto-Configuration and Startup Flow](/en/backend/springBoot): where cache integration and invalidation strategies land
+- [Kafka Storage and Replication Mechanisms](/en/backend/kafka): an asynchronous messaging path beyond caching
+- [Spring Boot Auto-Configuration and Startup Flow](/en/backend/springBoot): where cache integration and invalidation policies are implemented
 - [Spring Container, AOP, and Declarative Transaction Implementation](/en/backend/spring): the relationship between caching and container beans
-- [AES and RSA: How to Choose Symmetric and Asymmetric Encryption](/en/security/aes): encryption methods for sensitive data in caches
+- [AES vs RSA: Choosing Symmetric or Asymmetric Encryption](/en/security/aes): how to encrypt sensitive data in the cache
 
 ## References
 

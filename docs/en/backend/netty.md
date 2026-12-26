@@ -1,12 +1,12 @@
 ---
 isTimeLine: true
-title: Netty's Event Loop, Pipeline, and Zero-Copy
-description: "Starting from the post-connection establishment path: EventLoop's threading model, Pipeline's inbound/outbound propagation direction, ByteBuf's read/write indices and pooled allocation, and the copy each of the four zero-copy mechanisms eliminates; plus allocator and write-buffer watermark misconfigurations and troubleshooting."
+title: "Netty's Event Loop, Pipeline, and Zero-Copy"
+description: "Following the path after a connection is established: the EventLoop thread model, Pipeline inbound/outbound propagation direction, ByteBuf reader/writer indices and pooled allocation, and which copy each of the four zero-copy techniques eliminates; plus misconfigurations and troubleshooting for allocators and write-buffer watermarks."
 date: 2024-06-28
 updated: 2026-10-31
 tags:
 - Netty
-- Network Programming
+- Network programming
 - Java
 - NIO
 categories:
@@ -15,43 +15,55 @@ categories:
 head:
 - - meta
   - name: keywords
-    content: Netty,Asynchronous event-driven,Web application framework,High performance,Low latency,EventLoop,ChannelPipeline,ByteBuf,zero-copy
-translatedFrom: 9414b47f1383886e
+    content: Netty,Asynchronous event-driven,Web application framework,High Performance,Low latency,EventLoop,ChannelPipeline,ByteBuf,Zero-copy
+translatedFrom: 56f88274cd268317
 ---
 # Netty's Event Loop, Pipeline, and Zero-Copy
 
-When writing a service directly with NIO, you have to handle everything yourself: `Selector` spurious wakeups, partial and coalesced packets, write-buffer buildup, and dropped connections that are never closed. Netty folds these into three abstractions—`EventLoop`, `Pipeline`, and `ByteBuf`—at the cost of having to understand its threading model; otherwise, a single database query in `channelRead` will stall hundreds of connections on the entire EventLoop at once.
+Writing a service directly with NIO means handling everything yourself: `Selector` empty polling, packet fragmentation and coalescing, write-buffer backlog, and connections that close without anyone cleaning them up.
 
-The following walks through the lifecycle of a connection: first the responsibilities of the components, then the `NioEventLoop` loop, its correspondence to Reactor, and event propagation through the Pipeline, followed by ByteBuf and the four forms of zero-copy, and finally several common configuration mistakes.
+Netty folds these into three abstractions: `EventLoop`, `Pipeline`, and `ByteBuf`.
 
-## Components and Responsibilities
+The cost is that you need to understand its threading model.
 
-| Component | Responsibility | Notes |
-|---|---|---|
-| `Channel` | Read/write abstraction for a connection | Implementations such as `NioSocketChannel` |
-| `EventLoop` | One thread running I/O and a task queue | One EventLoop can own multiple Channels |
-| `EventLoopGroup` | Pool managing EventLoops | Usually boss/worker are separate |
-| `ChannelPipeline` | Ordered chain of Handlers | Inbound and outbound directions are opposite |
-| `ByteBuf` | Byte container | Dual read/write indices, poolable |
+If you run a database query inside `channelRead`, the hundreds of connections on that entire EventLoop will stall together.
 
-`ChannelFuture` carries the asynchronous result; `ChannelPromise` is its writable counterpart, used to fill in success or failure during the flow.
+Below, we follow the path of a single connection: component responsibilities, the `NioEventLoop` loop, how it maps to Reactor, Pipeline event propagation, and then ByteBuf and the four kinds of zero-copy.
 
-## 1. Data Flow After a Connection Is Established
+## What each component is responsible for
 
-<Figure src="https://img.lixu.dev/rest/2026/12/LNbekPk.png" alt="Data flow after a Netty connection is established: the boss EventLoopGroup accepts connections, the worker EventLoopGroup assigns EventLoops, the Channel is registered with the Selector and then passes through the inbound and outbound Handler chains in the ChannelPipeline" caption="Path from accept to Pipeline: first row left to right, second row right to left" />
+`Channel` is the read/write abstraction for a connection, implemented by classes such as `NioSocketChannel`.
 
-1. The EventLoop in the boss group handles `OP_ACCEPT` and obtains a new connection.
-2. The new `Channel` gets an EventLoop from the worker group and registers with that EventLoop's `Selector`.
-3. Inbound data enters at the head of the Pipeline and passes through `ChannelInboundHandler`s in order.
-4. `ctx.write()` generates an outbound event, which travels back from the current Handler toward the tail of the Pipeline, then gets encoded by a `ChannelOutboundHandler` and written out.
+`EventLoop` is a thread that runs I/O and a task queue, and it can own multiple Channels.
 
-The direction in step 4 is easy to get wrong: inbound is head → tail, outbound is tail → head, and outbound starts from the **current node**, not from the head. Thus, calling `ctx.write()` in a Handler in the middle will pass through the preceding outbound Handlers.
+`EventLoopGroup` manages a pool of EventLoops, usually with separate boss and worker groups.
 
-## 2. Reactor and EventLoop
+`ChannelPipeline` is an ordered chain of Handlers, with inbound and outbound traveling in opposite directions.
 
-### Classic Reactor Structure
+`ByteBuf` is a byte container with dual read/write indices, and it can be pooled.
 
-Netty's model is a variant of Reactor: one Acceptor accepts connections, and multiple Handlers handle I/O.
+`ChannelFuture` carries an asynchronous result; `ChannelPromise` is its writable counterpart, used to fill in success or failure within the flow.
+
+## How data flows after a connection is established
+
+<Figure src="https://img.lixu.dev/rest/2026/12/LNbekPk.png" alt="Data flow in Netty after a connection is established: the boss EventLoopGroup accepts the connection, the worker EventLoopGroup assigns an EventLoop, the Channel registers with the Selector and then passes through the inbound and outbound Handler chains of the ChannelPipeline" caption="From accept to Pipeline: first row left to right, second row right to left" />
+
+- The EventLoop in the boss group handles `OP_ACCEPT` and obtains the new connection.
+- The new `Channel` gets an EventLoop from the worker group and registers with that EventLoop's `Selector`.
+- Inbound data enters at the head of the Pipeline and passes through `ChannelInboundHandler` instances in order.
+- `ctx.write()` generates an outbound event, which travels back from the current Handler toward the tail of the Pipeline, is encoded by a `ChannelOutboundHandler`, and is then written out.
+
+The direction in step 4 is easy to get wrong.
+
+Inbound goes head → tail, outbound goes tail → head, and outbound starts from the current node rather than from the head.
+
+So when you call `ctx.write()` in a Handler somewhere in the middle, it passes through the outbound Handlers before it.
+
+## Reactor and EventLoop
+
+### Classic Reactor structure
+
+Netty's model is a variant of Reactor: one Acceptor accepts connections, and multiple Handlers process I/O.
 
 ```java
 public class Reactor implements Runnable {
@@ -100,19 +112,21 @@ public class Reactor implements Runnable {
 }
 ```
 
-Mapped to Netty:
+In Netty, the `Reactor` is `NioEventLoop`.
 
-| Classic Reactor | Netty |
-|---|---|
-| `Reactor` | `NioEventLoop` |
-| `Acceptor` | Accept branch in `NioMessageUnsafe.read` |
-| `Handler` | A set of Handlers in `ChannelPipeline` |
+The `Acceptor` lives in the accept branch inside `NioMessageUnsafe.read`.
 
-`ChannelInitializer` does not perform accept; it only installs Handlers into the Pipeline after the Channel has been registered. Confusing the two will send you in the wrong direction when troubleshooting "a connection came in but no Handler was invoked".
+The `Handler` is a set of Handlers in the `ChannelPipeline`.
 
-### The NioEventLoop Main Loop
+`ChannelInitializer` does not handle accept.
 
-`run()` does only three things per iteration:
+It only installs Handlers into the Pipeline after the Channel registration is complete.
+
+If you conflate the two, you will look in the wrong place when troubleshooting "the connection comes in, but no Handler is invoked."
+
+### What NioEventLoop does in one round
+
+`run()` does only three things in one round:
 
 ```java
 protected void run() {
@@ -128,12 +142,14 @@ protected void run() {
 }
 ```
 
-Two things in `select()` are worth noting:
+Two details in `select()` are easy to overlook:
 
-- The timeout passed in is the remaining time until the nearest scheduled task (`delayNanos`), so tasks scheduled with `schedule` are not held up by `select` blocking.
-- If consecutive empty returns exceed the threshold (`MIN_PREMATURE_SELECTOR_RETURNS`, default 512), `rebuildSelector()` is called to replace the `Selector` with a new one. This works around a JDK bug involving epoll spurious wakeups on Linux; the symptom is one CPU core pegged at 100% while traffic looks normal.
+- The timeout passed in is the remaining time until the nearest scheduled task (`delayNanos`), so tasks submitted via `schedule` are not held up by `select` blocking.
+- If consecutive empty returns exceed the threshold (`MIN_PREMATURE_SELECTOR_RETURNS`, default 512), it calls `rebuildSelector()` to replace the `Selector` with a new one. This works around a JDK bug involving epoll empty polling on Linux; the symptom is one CPU core pegged at 100% while traffic is normal.
 
-`runAllTasks()` first fetches due scheduled tasks once, then executes tasks in a deadline-bounded batch, checking for timeout every 64 tasks:
+`runAllTasks()` first drains due scheduled tasks once.
+
+Then it executes tasks with a deadline limit, checking for timeout every 64 tasks:
 
 ```java
 if ((runTasks & 0x3F) == 0) {
@@ -144,9 +160,13 @@ if ((runTasks & 0x3F) == 0) {
 }
 ```
 
-The limit exists so the task queue does not starve I/O. But if a **single** task runs for a long time, the limit becomes ineffective—that is why making a synchronous RPC call in `channelRead` stalls all connections in the group.
+The limit exists so the task queue does not starve I/O.
 
-### Branches in processSelectedKeys
+But if a single task runs for a long time, the limit does not help.
+
+Synchronously calling an RPC inside `channelRead` stalls all connections in the group; that is why.
+
+### Branches inside processSelectedKeys
 
 ```java
 int readyOps = k.readyOps();
@@ -163,16 +183,18 @@ if ((readyOps & (SelectionKey.OP_READ | SelectionKey.OP_ACCEPT)) != 0 || readyOp
 }
 ```
 
-`OP_WRITE` is registered only when the write buffer is backed up; it is not monitored normally—registering `OP_WRITE` on the `Selector` while the socket remains writable causes busy spinning and pegs the CPU.
+`OP_WRITE` is registered only when write-buffer backlog exists; normally it is not monitored.
 
-### Threading Model Constraints
+If `OP_WRITE` is registered on the `Selector` while the socket remains writable, it spins and pegs the CPU.
 
-- All events for the same `Channel` are processed by the same thread, so Handlers do not need locking.
-- Cross-thread writes must use `channel.writeAndFlush()`; Netty wraps it as a task and submits it to the target EventLoop.
-- The default number of EventLoop threads is `CPU cores × 2`; it can be increased for I/O-intensive workloads, and for pure forwarding it can be lowered to the number of cores and still run.
-- Blocking operations must be offloaded to a business thread pool: `DefaultEventLoopGroup` is only suitable for non-blocking CPU tasks and provides no protection beyond thread isolation.
+### Rules set by the threading model
 
-## 3. Pipeline and Handlers
+- All events for the same `Channel` are handled by the same thread, so Handlers do not need locks.
+- Cross-thread writes must use `channel.writeAndFlush()`; Netty wraps the write as a task and submits it to the target EventLoop.
+- The default EventLoop thread count is `CPU cores × 2`; it can be increased for I/O-intensive workloads, and for pure forwarding it can be lowered to the number of cores and still run.
+- Blocking operations must be offloaded to a business thread pool: `DefaultEventLoopGroup` is only suitable for non-blocking CPU tasks, and it provides no protection beyond thread isolation.
+
+## Pipeline and Handler
 
 ```java
 public class EchoServerHandler extends ChannelInboundHandlerAdapter {
@@ -196,13 +218,13 @@ public class EchoServerHandler extends ChannelInboundHandlerAdapter {
 A few conventions:
 
 - `ctx.write()` propagates from the current Handler in the outbound direction, while `channel.write()` starts from the tail of the Pipeline.
-- If `msg` is a `ByteBuf`, it must be released after use; `SimpleChannelInboundHandler` releases it automatically, while `ChannelInboundHandlerAdapter` does not. A missed release shows up as off-heap memory growing continuously until `OutOfDirectMemoryError`.
-- To propagate an exception, either call `ctx.fireExceptionCaught(cause)` or handle it yourself; swallowing the exception leaves the connection half-dead.
-- Place codecs near the front of the Pipeline; frame decoders such as `LengthFieldBasedFrameDecoder` must come before business Handlers.
+- If `msg` is a `ByteBuf`, it must be released when you are done with it; `SimpleChannelInboundHandler` releases automatically, while `ChannelInboundHandlerAdapter` does not. The symptom of a missed release is off-heap memory growing continuously until `OutOfDirectMemoryError`.
+- To propagate an exception, either call `ctx.fireExceptionCaught(cause)` or handle it yourself; swallowing exceptions leaves the connection half-dead.
+- Codecs go at the front of the Pipeline; decoders such as `LengthFieldBasedFrameDecoder` must come before business Handlers.
 
-## 4. ByteBuf
+## ByteBuf reading, writing, and pooling
 
-`ByteBuf` is an abstract class; do not instantiate it directly with `new`—create it with `Unpooled` or an allocator:
+`ByteBuf` is an abstract class, so do not `new` it directly; create instances with `Unpooled` or an allocator:
 
 ```java
 ByteBuf buf = ctx.alloc().buffer(256);      // 跟随 Channel 的分配器（默认池化）
@@ -216,10 +238,10 @@ buf.release();                               // 引用计数归零才真正归�
 
 Differences from `ByteBuffer`:
 
-- Separate read and write indices; switching between reading and writing does not require `flip()`.
+- Dual read/write indices; switching between reading and writing does not require `flip()`.
 - Capacity expands on demand; `ensureWritable()` grows it automatically.
-- Reference-counted; pooled allocation relies on it for return, and forgetting `release()` causes a leak.
-- Supports `slice()` / `duplicate()` to share underlying memory without copying data.
+- Reference-counted; pooled allocation relies on it for returning buffers; forgetting `release()` means a leak.
+- Supports `slice()` / `duplicate()` to share the underlying memory without copying data.
 
 Pooling has been the default since 4.1 (`PooledByteBufAllocator`); explicitly setting it only makes sense when you need to change the allocation strategy:
 
@@ -229,20 +251,26 @@ b.childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT);
 b.childOption(ChannelOption.TCP_NODELAY, true);
 ```
 
-Writing it as `option(ChannelOption.ALLOCATOR, ...)` only affects the listening socket and has no effect on business connections—a classic case of a configuration that "looks like it took effect but actually did not".
+Writing `option(ChannelOption.ALLOCATOR, ...)` only affects the listening socket and has no effect on business connections.
 
-## 5. Four Forms of Zero-Copy
+This is a classic case of configuration that looks like it took effect but did not.
 
-"Zero-copy" in Netty refers to four different things. Mixing them up will lead to misdiagnosing performance bottlenecks:
+## Four Forms of Zero-Copy
 
-| Form | Approach | What It Eliminates |
-|---|---|---|
-| Off-heap buffer | Read directly into `DirectByteBuf` | One copy from heap to off-heap |
-| Composite buffer | `CompositeByteBuf` combines multiple `ByteBuf`s | The full copy during coalescing |
-| Slicing and views | `slice()` / `duplicate()` | Data copying during splitting |
-| File transfer | `FileRegion` + `transferTo` | The copy between user space and kernel space |
+In Netty, "zero-copy" refers to four different things; conflating them can lead to misdiagnosing performance bottlenecks:
 
-The first three only eliminate copies inside the JVM; only the last involves zero-copy at the system-call level. `FileRegion` relies on `sendfile` and is unavailable when TLS is enabled (encryption requires reading into user space), so in that case you can only fall back to `ChunkedFile`.
+- Off-heap buffers: read directly into `DirectByteBuf`, avoiding a copy from heap to off-heap
+- Composite buffers: `CompositeByteBuf` combines multiple `ByteBuf`s, avoiding copying the entire data segment during merging
+- Slices and views: `slice()` / `duplicate()` avoid copying data when splitting
+- File transfer: `FileRegion` + `transferTo` avoid copying between user space and kernel space
+
+The first three only avoid copies inside the JVM.
+
+I think only `FileRegion` truly qualifies as zero-copy at the system-call level.
+
+`FileRegion` depends on `sendfile` and is unavailable when TLS is enabled.
+
+If encryption is required, the data must be read into user space, so you can only fall back to `ChunkedFile`.
 
 ```java
 // 组合缓冲：把 header 和 body 合成一个逻辑上的连续缓冲
@@ -250,23 +278,23 @@ CompositeByteBuf composite = Unpooled.compositeBuffer();
 composite.addComponents(true, header, body);   // true 表示自动调整 writerIndex
 ```
 
-## 6. Common Configuration and Troubleshooting
+## Several Easy-to-Misconfigure Points
 
-- **Write buffer watermarks**: The default high/low watermarks of `WriteBufferWaterMark` are 32KB / 64KB. When `channel.isWritable()` becomes false, you should throttle. Increase them for slow-consumer scenarios; otherwise `writeAndFlush` will keep accumulating until OOM.
-- **Idle connection detection**: `IdleStateHandler` read idle detection needs to be paired with a business-layer heartbeat. Adding only the handler without sending heartbeats is meaningless.
-- **`SO_BACKLOG`**: The default is rather small; it can be raised to 1024 under high-concurrency connection establishment.
-- **`TCP_NODELAY`**: Enabled by default in Netty; there is no need to disable it for small packets.
-- **Shutdown order**: `shutdownGracefully()` stops accepting new tasks before exiting. Do not use `shutdownNow()`.
+- Write buffer watermarks: `WriteBufferWaterMark` has default high/low watermarks of 32KB / 64KB. When `channel.isWritable()` becomes false, the producer should slow down. In slow-consumer scenarios, increase them; otherwise, `writeAndFlush` will keep accumulating until OOM.
+- Idle connection detection: `IdleStateHandler` read-idle detection must be combined with application-level heartbeats. Adding only the handler without sending heartbeats is meaningless.
+- `SO_BACKLOG`: The default value is relatively small; under high-concurrency connection establishment, it can be raised to 1024.
+- `TCP_NODELAY`: Enabled by default in Netty; there is no need to disable it in small-packet scenarios.
+- Shutdown order: `shutdownGracefully()` stops accepting new tasks first and then exits; do not use `shutdownNow()`.
 
 | Symptom | Common Cause |
 |---|---|
-| One CPU core at 100%, traffic normal | epoll empty polling; check whether `rebuildSelector` is triggered |
-| Off-heap memory grows until OOM | `ByteBuf` not `release()`d |
-| Business processing slows down and drags down all connections | Blocking call in the EventLoop |
-| Client receives no data and no error | Write buffer is full but `isWritable()` is not checked |
+| One CPU core at 100% while traffic is normal | epoll empty polling; check whether `rebuildSelector` is triggered |
+| Off-heap memory grows until OOM | `ByteBuf` is not `release()`d |
+| Slow business processing drags down all connections | Blocking calls are made in the EventLoop |
+| Client receives no data and reports no error | Write buffer is full but `isWritable()` is not checked |
 
 ## Related Reading
 
-- [JNA: Calling Native Libraries from Java](/en/backend/jna): how to integrate when you need to go down to native libraries
-- [Kafka Storage and Replication Mechanisms](/en/backend/kafka): network-layer implementation of messaging systems
-- [Spring Container, AOP, and Declarative Transactions](/en/backend/spring): threads and lifecycle in the container
+- [JNA: Practicing Java Calls to Native Libraries](/en/backend/jna): How to integrate when you need to go down to the underlying library
+- [Kafka Storage and Replication Mechanism](/en/backend/kafka): Network-layer implementation of a messaging system
+- [Spring Container, AOP, and Declarative Transactions](/en/backend/spring): Threads and lifecycle within the container

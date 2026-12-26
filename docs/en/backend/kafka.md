@@ -1,8 +1,8 @@
 ---
 isTimeLine: true
 sticky: 3
-title: Kafka Storage and Replication Mechanism
-description: Kafka partition log structure, replica synchronization and ISR election, producer partitioning and idempotence, and consumer group rebalance mechanism. Includes configuration changes after ZooKeeper removal in 4.0, and correct pairing of acks and min.insync.replicas.
+title: Kafka Storage and Replication Mechanisms
+description: Kafka's partition log structure, replica sync and ISR election, producer partitioning and idempotence, and consumer group rebalance mechanics. Includes config changes after ZooKeeper removal in 4.0, plus the correct pairing of acks and min.insync.replicas.
 date: 2024-05-20
 updated: 2026-10-31
 tags:
@@ -16,31 +16,43 @@ head:
 - - meta
   - name: keywords
     content: Kafka,Partition replicas,ISR,KRaft,acks,min.insync.replicas,Consumer group rebalance,Idempotent Producer
-translatedFrom: b0e2a8dd07b26f56
+translatedFrom: a7da976eb07915f1
 ---
 # Kafka Storage and Replication Mechanisms
 
-This article covers Kafka's storage structure and replica synchronization, focusing on several interdependent parameters: `acks`, `min.insync.replicas`, and `max.poll.interval.ms`. We'll explain the mechanisms first, then how these parameters should be combined.
+When Kafka configuration goes wrong, the problem often lies in a few interdependent parameters.
+
+`acks`, `min.insync.replicas`, and `max.poll.interval.ms` are the three that cause problems most often.
+
+This post explains the mechanisms in the order of storage, producer, replicas, and consumer, then finishes with how to combine these parameters.
 
 ## Three Things to Remember First
 
-1. **Ordering holds only within a partition**—if you need global ordering, you must use a single partition, at the cost of no parallelism
-2. **Reliability = `acks=all` + `min.insync.replicas>=2` + `replication.factor>=3`**; if any one is missing, it is not truly reliable
-3. **The number of partitions can only be increased, not decreased**, so calculate the initial value correctly in one go
+Ordering holds only within a partition. To get global ordering, you need a single partition, at the cost of no parallelism.
 
-## I. Core Concepts
+Reliability requires all three of `acks=all`, `min.insync.replicas>=2`, and `replication.factor>=3`. Missing any one of them means it is not truly reliable.
 
-| Concept | Purpose |
-|---|---|
-| Topic | Logical classification of messages |
-| Partition | Physical shard of a Topic; the smallest unit of an ordered log |
-| Broker | Kafka service node; at any given moment, only one leader replica of a partition provides service there |
-| Replica | Replica, distributed across different brokers |
-| Consumer Group | Consumer group; within the group, each partition is consumed by only one consumer |
+The number of partitions can only increase, not decrease, so you must calculate the initial value correctly in one go.
+
+## Core Concepts
+
+A Topic is a logical category of messages, and a Partition is a physical shard of a Topic.
+
+A Partition is also the smallest unit of an ordered log.
+
+A Broker is a Kafka service node, and a partition has only one leader replica serving it at any given time.
+
+Replicas are distributed across different brokers.
+
+A Consumer Group is a consumption group, and within the group each partition is consumed by only one consumer.
 
 ### About ZooKeeper
 
-Kafka 2.8 introduced KRaft (using internal Raft consensus to replace ZooKeeper); it became production-ready in 3.3, and **4.0 has completely removed ZooKeeper support**. New clusters should use KRaft directly:
+Kafka 2.8 introduced KRaft, replacing ZooKeeper with an internal Raft consensus.
+
+It has been production-ready since 3.3, and 4.0 no longer supports ZooKeeper at all.
+
+For new clusters, use KRaft directly:
 
 ```properties
 process.roles=broker,controller
@@ -48,38 +60,55 @@ node.id=1
 controller.quorum.voters=1@host1:9093,2@host2:9093,3@host3:9093
 ```
 
-The `zookeeper.connect` in older tutorials is meaningless in 4.x.
+The `zookeeper.connect` from old tutorials is meaningless in 4.x.
 
-## II. Storage: A Partition Is an Append-Only Log
+## Storage: A Partition Is an Append-Only Log
 
-Each partition on disk consists of several **log segments** (`00000000000000000000.log` + `.index` + `.timeindex`):
+On disk, each partition consists of several log segments, such as `00000000000000000000.log` plus `.index` and `.timeindex`.
 
-- Writes are always appended to the end of the current active segment, which makes sequential disk writes possible (sequential write throughput is much higher than random writes)
-- When a segment is full (`segment.bytes`, default 1GB), a new segment is rolled
-- `.index` is a sparse index from offset → physical position, and `.timeindex` is an index from timestamp → offset; together they let "lookup by offset or by time" avoid a full scan
+Writes are always appended to the end of the current active segment, which makes sequential disk writes possible.
 
-**There is no real `LogSegment`/`ReplicaManager` Java class for you to call**—these are Kafka internal implementations; they exist in the source code but are not used as an API. Many online "source code analysis" posts show `public class LogSegment { ... }` as an illustration; copying it won't compile.
+Sequential writes have far higher throughput than random writes.
 
-Cleanup policies:
+When a segment is full, a new segment is rolled over; the threshold is `segment.bytes`, with a default of 1GB.
 
-| Policy | Configuration | Behavior |
-|---|---|---|
-| delete | `cleanup.policy=delete` | Deletes old segments according to `retention.ms` / `retention.bytes` |
-| compact | `cleanup.policy=compact` | Keeps only the latest value for each key, suitable for "state snapshot" topics (such as `__consumer_offsets`) |
+`.index` is a sparse index from offset to physical position, and `.timeindex` is an index from timestamp to offset.
 
-## III. Producer Side
+With these two indexes, lookups by offset or by time do not require a full scan.
 
-### 3.1 Partition Selection
+Many online "source code analysis" posts showing `public class LogSegment { ... }` are only illustrative and will not compile if copied.
 
-After Kafka 2.4, the default partitioner is the **sticky partitioner** (Sticky Partitioner; since 3.3 it has been consolidated into `BuiltInPartitioner`): messages without a key first fill one batch and then switch partitions, instead of round-robin per record. Round-robin makes batches smaller and increases the number of requests.
+`LogSegment` and `ReplicaManager` are internal Kafka implementations. They exist in the source code but are not used as APIs.
 
-- With key → `murmur2(key) % number of partitions`; the same key always lands on the same partition (the source of ordering)
-- Without key → sticky partitioner, **ordering is not guaranteed**
-- Explicit partition specified → used directly
+There are two cleanup policies.
 
-The `DefaultPartitioner` class in older versions is deprecated. A custom partitioner only needs to implement the `Partitioner` interface, but in most scenarios this is unnecessary.
+`cleanup.policy=delete` deletes old segments according to `retention.ms` or `retention.bytes`.
 
-### 3.2 Reliability and Idempotence
+`cleanup.policy=compact` retains only the latest value for each key, making it suitable for state snapshot topics such as `__consumer_offsets`.
+
+## Producer
+
+### How Partitions Are Selected
+
+After Kafka 2.4, the default partitioner is the Sticky Partitioner.
+
+Since 3.3, it has converged into `BuiltInPartitioner`.
+
+Messages without a key fill one batch before switching partitions, rather than being round-robined message by message.
+
+Round-robin makes batches smaller and increases the number of requests.
+
+With a key, messages are placed according to `murmur2(key) % 分区数`; the same key always lands on the same partition, which is the source of ordering.
+
+Without a key, sticky partitioning is used, and ordering is not guaranteed.
+
+When a partition is explicitly specified, the given partition is used directly.
+
+The `DefaultPartitioner` class in older versions has been deprecated.
+
+A custom partitioner only needs to implement the `Partitioner` interface, but in most cases there is no need.
+
+### Reliability and Idempotence
 
 ```properties
 # 生产端
@@ -89,19 +118,25 @@ max.in.flight.requests.per.connection=5
 retries=2147483647
 ```
 
-After `enable.idempotence=true`, Kafka assigns each producer a PID and uses sequence numbers for deduplication, so retries do not produce duplicate messages—this is the key to turning "at least once" into "exactly once (on the write side)", and it does not affect throughput.
+With `enable.idempotence=true`, Kafka assigns a PID to each producer and deduplicates using sequence numbers.
 
-`acks` values and meanings:
+Retries will not produce duplicate messages, changing the write side from "at least once" to "exactly once" without affecting throughput.
 
-| Value | Meaning | Risk |
-|---|---|---|
-| `0` | Considered successful as soon as sent | Message loss goes unnoticed |
-| `1` | Returns as soon as the leader writes | Message loss if the leader crashes before synchronization |
-| `all` (`-1`) | Returns only after all ISR members write | Must be used with `min.insync.replicas` |
+`acks` has three possible values.
 
-**Key combination**: with `acks=all` but `min.insync.replicas=1`, success is still considered achieved when only the leader remains in the ISR, which is equivalent to `acks=1`. The correct combination is `replication.factor=3` + `min.insync.replicas=2` + `acks=all`; in this case, one broker failure can be tolerated without data loss.
+`acks=0` treats a message as successful once sent, so lost messages go unnoticed.
 
-### 3.3 Batching Configuration
+`acks=1` returns once the leader has written the message; if the leader fails before synchronization, the message can be lost.
+
+`acks=all` (that is, `-1`) returns only after all ISR members have written the message, and it must be paired with `min.insync.replicas`.
+
+With `acks=all` and `min.insync.replicas=1`, the write still succeeds even if only the leader remains in the ISR, which is equivalent to `acks=1`.
+
+The correct combination is `replication.factor=3`, `min.insync.replicas=2`, and `acks=all`, which can tolerate one broker failure without data loss.
+
+For me, these three values are the default combination; changing any one of them means thinking through the cost first.
+
+### Batching Configuration
 
 ```properties
 batch.size=32768        # 单批次字节上限，太小则频繁发请求
@@ -110,17 +145,25 @@ compression.type=lz4    # lz4 在多数场景是吞吐/CPU 的平衡点
 buffer.memory=67108864
 ```
 
-`linger.ms=0` (the default) in high-throughput scenarios makes batches almost always contain only one record, rendering `batch.size` ineffective.
+`linger.ms=0` is the default. In high-throughput scenarios, batches almost always contain only one message, making `batch.size` effectively useless.
 
-## IV. Replicas and Election
+## Replicas and Election
 
-- Each partition has 1 leader + N followers; both reads and writes go through the leader, and followers actively fetch
-- **ISR** (In-Sync Replicas): the set of replicas that stay in sync with the leader (including the leader). A replica lagging by more than `replica.lag.time.max.ms` (default 30s) is removed
-- When the leader fails, the Controller selects a new leader from the ISR
+Each partition has one leader plus N followers. Reads and writes go through the leader, while followers actively fetch data.
 
-`unclean.leader.election.enable` (default `false`): allows non-ISR replicas to become leader, prioritizing availability but **possibly losing data**. Disabling it by default is correct unless you explicitly accept data loss in exchange for availability.
+The ISR (In-Sync Replicas) is the set of replicas that are in sync with the leader, including the leader itself.
 
-### 4.1 How to Determine the Number of Partitions
+A replica that lags behind for more than `replica.lag.time.max.ms` (default 30s) is removed from the ISR.
+
+When the leader fails, the Controller elects a new leader from the ISR.
+
+`unclean.leader.election.enable` defaults to `false`.
+
+If enabled, non-ISR replicas can also become leader, prioritizing availability but potentially losing data.
+
+Keeping it disabled by default is correct, unless you are explicitly willing to trade data loss for availability.
+
+### How to Determine the Number of Partitions
 
 ```bash
 # 只能增加
@@ -128,71 +171,84 @@ kafka-topics.sh --bootstrap-server localhost:9092 \
   --alter --topic my-topic --partitions 12
 ```
 
-Estimation order:
+First calculate the target throughput (MB/s) divided by the measured per-partition throughput. A single partition is generally around 10-50 MB/s, and the result is the lower bound for the number of partitions.
 
-1. Target throughput (MB/s) ÷ measured throughput per partition (generally 10-50 MB/s) → lower bound on the number of partitions
-2. Maximum consumer parallelism = number of partitions; the number of partitions must not be less than the expected number of consumers
-3. More partitions is not always better: each partition occupies file handles and memory on the broker, and thousands of partitions significantly slow down controller failover
+The maximum consumer parallelism equals the number of partitions, and the number of partitions cannot be less than the expected number of consumers.
 
-## V. Consumer Side
+More partitions are not always better: each partition occupies file handles and memory on the broker, and thousands of partitions will significantly slow down controller failure recovery.
 
-### 5.1 Offsets and Commits
+I generally calculate the lower bound from throughput first, then raise it according to the number of consumers.
 
-- Offsets are stored in the internal topic `__consumer_offsets`
-- With automatic commit `enable.auto.commit=true`, commits are batched according to `auto.commit.interval.ms`, **which may cause duplicate consumption** (crash before commit, then replay from the last committed point after restart)
-- When precise control is needed, disable auto-commit and manually call `commitSync()` after business logic is processed, or use `commitAsync()` + a fallback `commitSync()` in batch processing
+## Consumer
 
-### 5.2 Rebalance
+### Offsets and Commits
 
-Changes in the number of consumers, changes in the number of partitions, and consumer disconnection (exceeding `session.timeout.ms`) all trigger rebalance, during which the entire consumer group pauses consumption (stop-the-world).
+Offsets are stored in the internal topic `__consumer_offsets`.
 
-Mitigation methods:
+When `enable.auto.commit=true`, commits are batched according to `auto.commit.interval.ms`, which can cause duplicate consumption.
 
-| Configuration | Purpose |
-|---|---|
-| `partition.assignment.strategy=CooperativeStickyAssignor` | Incremental rebalance; only necessary partitions are migrated, without pausing everyone |
-| `max.poll.interval.ms` | Maximum interval between two polls; timeout is treated as consumer disconnection—increase it for slow-processing tasks, or reduce `max.poll.records` |
-| `session.timeout.ms` | Heartbeat timeout; proportional to `heartbeat.interval.ms` (generally 3:1) |
+A crash before commit followed by replay from the last committed point after restart is exactly how this happens.
 
-"Repeated rebalance after consuming for a while" is almost always due to `max.poll.interval.ms` being too small or a single batch being processed too slowly.
+If you need precise control, disable auto-commit and manually call `commitSync()` after processing the business logic.
 
-### 5.3 What to Do If Consumption Is Slow
+For batching, use `commitAsync()`, with a final `commitSync()` as a fallback.
+
+### Rebalance
+
+Changes in the number of consumers, changes in the number of partitions, and consumers going offline (exceeding `session.timeout.ms`) all trigger a rebalance.
+
+During a rebalance, the entire consumer group pauses consumption, which is a stop-the-world event.
+
+`partition.assignment.strategy=CooperativeStickyAssignor` uses incremental rebalancing, migrating only the necessary partitions without pausing everyone.
+
+`max.poll.interval.ms` is the maximum interval between two polls; exceeding it causes the consumer to be considered offline.
+
+For slow tasks, increase this value or reduce `max.poll.records`.
+
+`session.timeout.ms` is the heartbeat timeout and is proportional to `heartbeat.interval.ms`, generally with a 3:1 ratio.
+
+If rebalances repeatedly occur after consuming for a while, it is almost always because `max.poll.interval.ms` is too small or processing a single batch is too slow.
+
+### What to Do When Consumption Is Slow
 
 ```properties
 max.poll.records=500
 fetch.min.bytes=1
 ```
 
-- First reduce `max.poll.records` to ensure a single processing duration < `max.poll.interval.ms`
-- When the real bottleneck is business processing, add consumers rather than threads (the upper limit on partitions is the upper limit on parallelism)
+First reduce `max.poll.records` to ensure that the processing time for a single poll is less than `max.poll.interval.ms`.
 
-## 6. Sources of Performance
+When the real bottleneck is business processing, adding consumers is more effective than adding threads.
 
-| Mechanism | Description |
-|---|---|
-| Sequential writes | Append to the log, avoiding disk seeks |
-| Zero-copy | `sendfile` sends page cache directly to the NIC, eliminating user-space copies |
-| Batching + compression | One request carries a batch, and compression saves on both the network and disk sides |
-| Partition parallelism | Multiple partitions are distributed across different brokers |
-| Page cache | Both reads and writes preferentially hit the OS page cache, minimizing use of the JVM heap |
+The upper limit on the number of partitions is the upper limit on parallelism.
 
-Note that the benefit of "zero-copy" depends on consumers keeping up with the production rate; when consumers fall too far behind, reads come from disk. The sequential-write advantage remains, but latency increases.
+## Why It's Fast
 
-## 7. Common Failure Reference
+- Sequential writes: append-only logs avoid disk seeks
+- Zero-copy: `sendfile` sends page cache directly to the NIC, eliminating user-space copies
+- Batching plus compression: one request carries a batch, saving on both network and disk once compressed
+- Partition parallelism: multiple partitions spread across different brokers
+- Page cache: reads and writes preferentially hit the OS page cache, minimizing JVM heap usage
+
+The benefit of zero-copy depends on consumers keeping up with the production rate.
+
+When consumers fall too far behind, reads come from disk. The sequential-write advantage still holds, but latency increases.
+
+## Common Troubleshooting Reference
 
 | Symptom | Common Cause |
 |---|---|
-| `TimeoutException` on the producer side | `acks=all` but insufficient ISR (broker down or `min.insync.replicas` too high) |
-| Consumer lag keeps growing | Number of consumers < number of partitions, or single-message processing is too slow and triggers rebalance |
-| Repeated rebalances | `max.poll.interval.ms` too small / processing logic blocked |
-| Disk full | `retention.bytes` not set, or `cleanup.policy=compact` but keys grow without bound |
-| Message ordering broken | No key causes sticky partitioning, or producer `max.in.flight` > 1 with idempotence disabled |
+| Producer-side `TimeoutException` | `acks=all` but insufficient ISR (broker down or `min.insync.replicas` too high) |
+| Consumer lag keeps growing | Number of consumers < number of partitions, or per-message processing is too slow and triggers a rebalance |
+| Repeated rebalances | `max.poll.interval.ms` too small / processing logic blocks |
+| Disk full | `retention.bytes` not set, or `cleanup.policy=compact` with unbounded key growth |
+| Out-of-order messages | No key, so sticky partitioning is used, or producer `max.in.flight` > 1 with idempotence disabled |
 
 ## Related Reading
 
-- [Redis Principles and High Availability Solutions](/en/backend/redis): Division of responsibilities between caching and message queues
-- [Spring Boot Auto-configuration and Startup Process](/en/backend/springBoot): Consumer configuration on the Spring side
-- [Netty's Event Loop, Pipeline, and Zero-Copy](/en/backend/netty): Custom network protocols in high-throughput scenarios
+- [Redis Principles and High Availability](/en/backend/redis): division of labor between cache and message queue
+- [Spring Boot Auto-Configuration and Startup Flow](/en/backend/springBoot): consumer configuration on the Spring side
+- [Netty's Event Loop, Pipeline, and Zero-Copy](/en/backend/netty): custom network protocols for high-throughput scenarios
 
 ## References
 
