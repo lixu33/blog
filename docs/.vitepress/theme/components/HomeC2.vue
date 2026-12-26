@@ -180,7 +180,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 
           <div class="c2-side-block c2-sub">
             <p>{{ T.rssText }}</p>
-            <a :href="rssLink">{{ T.rss }}</a>
+            <a :href="rssLink" target="_blank" rel="noopener">{{ T.rss }}</a>
           </div>
         </aside>
       </div>
