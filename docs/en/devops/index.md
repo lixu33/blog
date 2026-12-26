@@ -1,7 +1,7 @@
 ---
 buttonAfterArticle: false
 comment: false
-title: DevOps Operations
+title: DevOps Notes
 description: Containerization, orchestration, and modern operations practices, covering cloud-native stacks such as Docker, Kubernetes, and Caddy.
 lang: zh-CN
 hidden: true
@@ -15,13 +15,13 @@ head:
       content: website
   - - meta
     - property: og:title
-      content: DevOps Operations - Always Something to Write
+      content: DevOps Notes - Always Something to Write
   - - meta
     - property: og:description
       content: Containerization, orchestration, and modern operations practices, covering cloud-native stacks such as Docker, Kubernetes, and Caddy.
 translatedFrom: 13b1b98c876ef5ed
 ---
-# DevOps Operations
+# DevOps Notes
 
 Embrace cloud native and explore best practices for containerization and automated operations.
 

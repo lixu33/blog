@@ -1,7 +1,7 @@
 ---
 buttonAfterArticle: false
 comment: false
-title: Frontend Technology
+title: Frontend Notes
 description: Modern frontend development technologies and frameworks, covering practices and principles of frontend stacks including React, Next.js, and TypeScript.
 lang: zh-CN
 hidden: true
@@ -15,13 +15,13 @@ head:
       content: website
   - - meta
     - property: og:title
-      content: Frontend Tech - Always Write Something
+      content: Frontend Notes - Always Write Something
   - - meta
     - property: og:description
       content: Modern front-end development technologies and frameworks, covering practical and theoretical analysis of front-end stacks such as React, Next.js, and TypeScript.
 translatedFrom: a2290cf278d7c8c6
 ---
-# Frontend Technologies
+# Frontend Notes
 
 Explore the core technologies and best practices of modern frontend development.
 

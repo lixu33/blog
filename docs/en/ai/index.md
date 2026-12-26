@@ -1,7 +1,7 @@
 ---
 buttonAfterArticle: false
 comment: false
-title: Artificial Intelligence
+title: AI Tools
 description: AI Agents, large language models (LLMs), and intelligent application development—exploring the principles and practices of artificial intelligence.
 lang: zh-CN
 hidden: true
@@ -15,13 +15,13 @@ head:
       content: website
   - - meta
     - property: og:title
-      content: Artificial Intelligence - Always have to write something
+      content: AI Tools - Always have to write something
   - - meta
     - property: og:description
       content: AI agents, large language models (LLM), and intelligent application development—exploring the principles and practice of AI technology.
 translatedFrom: c487799202ce97db
 ---
-# Artificial Intelligence
+# AI Tools
 
 Explore the technological frontier of the AI era, from Agent systems to intelligent application development.
 

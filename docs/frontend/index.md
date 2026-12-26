@@ -1,7 +1,7 @@
 ---
 buttonAfterArticle: false
 comment: false
-title: 前端技术
+title: 前端笔记
 description: 现代前端开发技术与框架，包括 React、Next.js、TypeScript 等前端技术栈的实践与原理解析。
 lang: zh-CN
 hidden: true
@@ -15,13 +15,13 @@ head:
       content: website
   - - meta
     - property: og:title
-      content: 前端技术 - 总要写点什么
+      content: 前端笔记 - 总要写点什么
   - - meta
     - property: og:description
       content: 现代前端开发技术与框架，包括 React、Next.js、TypeScript 等前端技术栈的实践与原理解析。
 ---
 
-# 前端技术
+# 前端笔记
 
 探索现代前端开发的核心技术与最佳实践。
 

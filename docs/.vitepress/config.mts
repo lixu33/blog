@@ -34,13 +34,13 @@ const navZH: DefaultTheme.NavItem[] = [
   { text: '首页', link: '/' },
   { text: '时间线', link: '/timeline' },
   {
-    text: '分类',
+    text: '系列',
     items: [
-      { text: 'DevOps 运维', link: '/devops/' },
-      { text: '后端技术', link: '/backend/' },
-      { text: '前端技术', link: '/frontend/' },
-      { text: '人工智能', link: '/ai/' },
-      { text: '信息安全', link: '/security/' }
+      { text: 'AI 工具拆解', link: '/ai/' },
+      { text: '后端手记', link: '/backend/' },
+      { text: '运维手册', link: '/devops/' },
+      { text: '前端笔记', link: '/frontend/' },
+      { text: '安全笔记', link: '/security/' }
     ]
   },
   {
@@ -58,13 +58,13 @@ const navEN: DefaultTheme.NavItem[] = [
   { text: 'Home', link: '/en/' },
   { text: 'Timeline', link: '/en/timeline' },
   {
-    text: 'Categories',
+    text: 'Series',
     items: [
-      { text: 'DevOps', link: '/en/devops/' },
-      { text: 'Backend', link: '/en/backend/' },
-      { text: 'Frontend', link: '/en/frontend/' },
-      { text: 'AI', link: '/en/ai/' },
-      { text: 'Security', link: '/en/security/' }
+      { text: 'AI Tools', link: '/en/ai/' },
+      { text: 'Backend Notes', link: '/en/backend/' },
+      { text: 'DevOps Notes', link: '/en/devops/' },
+      { text: 'Frontend Notes', link: '/en/frontend/' },
+      { text: 'Security Notes', link: '/en/security/' }
     ]
   },
   {
