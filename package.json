@@ -12,7 +12,8 @@
     "build": "vitepress build docs",
     "serve": "vitepress serve docs",
     "i18n": "node scripts/translate.mjs",
-    "check:i18n": "node scripts/check-i18n.mjs"
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "audit:writing": "node scripts/writing-audit.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
