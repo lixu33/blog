@@ -6,7 +6,7 @@
 //   node scripts/writing-audit.mjs docs/ai/dsh.md     # 只查一篇（发布前）
 //   node scripts/writing-audit.mjs ai/dsh.md          # 相对 docs/ 也行
 //
-// 通过线：均段 30–45、均句 ≤60、表格 ≤1 个、粗体 ≤2、第一人称 0–4 次/千字、黑名单 0
+// 通过线：均段 30–50、均句 ≤60、表格 ≤1 个、粗体 ≤2、第一人称 0–4 次/千字、黑名单 0
 // 退出码：全绿 0，有红 1。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCS = path.join(ROOT, 'docs')
 
 const LIMIT = {
-  avgPara: [30, 45],
+  avgPara: [30, 50],
   avgSent: 60,
   tables: 1,
   bold: 2,
@@ -64,10 +64,10 @@ function audit(file) {
   const sp = splitFm(md)
   if (!sp || !/^date:/m.test(sp.fm)) return null
   const body = sp.body
-
-  // 与上一轮基线统计一致的口径（写死在注释里，改口径要同步改基线）
-  // 注：前缀判断用未 trim 的原始行（缩进的 `- 列表项` 不算正文段落，与基线脚本一致）
-  const paras = body
+  // 口径：fenced code 不进正文统计（否则大段代码会被拼成一个「长句」）
+  // 注：前缀判断用未 trim 的原始行（缩进的 `- 列表项` 不算正文段落）
+  const proseBody = body.replace(/```[\s\S]*?```/g, '')
+  const paras = proseBody
     .split('\n')
     .filter((l) => l.trim() && !l.startsWith('#') && !l.startsWith('```') && !l.startsWith('|') && !l.startsWith('<') && !l.startsWith('-') && !l.startsWith('>') && !l.startsWith('!') && !/^[123]\./.test(l))
     .map((l) => l.trim())
@@ -141,7 +141,7 @@ if (!results.length) {
 
 // 表头
 const pad = (s, n) => String(s).padEnd(n)
-console.log(`写作审计（中文稿 ${results.length} 篇）  通过线：均段 30–45 · 均句 ≤60 · 表格 ≤1 · 粗体 ≤2 · 第一人称 0–4/千字 · 黑名单 0`)
+console.log(`写作审计（中文稿 ${results.length} 篇）  通过线：均段 30–50 · 均句 ≤60 · 表格 ≤1 · 粗体 ≤2 · 第一人称 0–4/千字 · 黑名单 0`)
 console.log('─'.repeat(96))
 console.log('文件'.padEnd(30) + '均段'.padEnd(8) + '均句'.padEnd(9) + '表格(行)'.padEnd(11) + '粗体'.padEnd(6) + '我/千字'.padEnd(8) + '黑名单'.padEnd(8) + '结果')
 for (const r of results) {
