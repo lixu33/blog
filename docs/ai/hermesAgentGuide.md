@@ -1,7 +1,7 @@
 ---
 isTimeLine: true
 title: Hermes Agent 上手：Skill 与定时任务
-description: 装好 Hermes Agent 之后怎么让它替你干活：用 SKILL.md 写清流程，用 cron 排定时任务。含 description 的写法、references 拆分、no-agent 脚本模式、投递与时区，以及一个每周博客巡检的实例。
+description: 装好 Hermes Agent 之后怎么让它替你干活：用 SKILL.md 写清流程，用 cron 排定时任务。含 description 的写法、references 拆分、no-agent 脚本模式、投递与时区，以及一个每周巡检的实例。
 date: 2026-12-26
 updated: 2026-12-26
 tags:
@@ -30,15 +30,15 @@ head:
 
 - SKILL.md 管「怎么做」：description 写什么时候用，正文写步骤和判据
 - cron 管「什么时候做」：no-agent 模式挂脚本，stdout 直接变成消息
-- 一个现成例子：这个博客每周一 9:40 的巡检任务
+- 一个现成例子：每周一 9:40 的站点巡检任务
 
 </QuickTake>
 
-## 全景：这个博客的周检是怎么跑起来的
+## 全景：一条每周巡检任务是怎么跑起来的
 
-每周一早上 9:40，一条 cron 任务会执行 `blog-weekly-check.sh`。
+每周一早上 9:40，一条 cron 任务会执行 `weekly-check.sh`。
 
-它查五样：build 能不能过、写作审计有没有退步、隐私扫描、线上链接、封面全不全，然后把结论拼成一段话发出来。一切正常就一行字。
+它查几样：build 能不能过、线上页面有没有坏链、封面全不齐，再把结论拼成一段话发出来。一切正常就一行字。
 
 这套东西由两部分拼成：一份 `SKILL.md` 写清「查什么、怎么查」，一条 cron 管「什么时候查」。
 
@@ -57,20 +57,20 @@ Hermes 启动时只把每个技能的 name 和 description 装进上下文，一
 
 等到它判断手头的事情对得上，才会去读正文。
 
-所以 description 要写「什么时候用」。博客写作那个 skill 写的是「给个人博客写或改文章（选题、成稿、翻译、上线）」，听见「写一篇」才会想起它。
+所以 description 要写「什么时候用」。比如一个改稿的 skill，写的是「给中文稿顺句子、改错别字」——你说「帮我捋一捋这篇」时，它才会想起它。
 
-正文写步骤和判据，能照着做就行。`blog-weekly-check` 的骨架是这样：
+正文写步骤和判据，能照着做就行。`weekly-check` 的骨架是这样：
 
 ```markdown
 ---
-name: blog-weekly-check
-description: Use when 要做每周博客巡检：build、写作审计、链接检查。
+name: weekly-check
+description: Use when 要做每周巡检：build、链接和封面检查。
 ---
 
-# 博客周检
+# 每周巡检
 
-1. 跑 `node scripts/writing-audit.mjs`，看汇总行是否全绿
-2. 跑 `pnpm build`，失败就把最后 20 行日志贴出来
+1. 跑 `pnpm build`，失败就把最后 20 行日志贴出来
+2. 跑 `node scripts/check-links.mjs`，列出 404 的链接
 3. 输出三行以内的摘要
 ```
 
@@ -94,12 +94,12 @@ cron 有两种方式。
 hermes cron create '0 8 * * *' '读一下今天的公告，三条以内发我' --deliver origin
 ```
 
-另一种叫 no-agent：挂个脚本，不经过模型，stdout 直接当成消息。博客周检用的是这个：
+另一种叫 no-agent：挂个脚本，不经过模型，stdout 直接当成消息。每周巡检用的是这个：
 
 ```bash
 hermes cron create '40 9 * * 1' \
-  --name 博客周检 \
-  --script blog-weekly-check.sh \
+  --name 每周巡检 \
+  --script weekly-check.sh \
   --no-agent \
   --deliver origin \
   --timezone Asia/Shanghai
