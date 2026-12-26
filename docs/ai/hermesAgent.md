@@ -16,7 +16,7 @@ categories:
 head:
   - - meta
     - name: keywords
-      content: Hermes Agent,AI智能体,AI Agent,开源AI,自我进化,持久记忆,Skills,自动化,Nous Research,消息机器人,自托管,消息网关,cron
+      content: Hermes Agent,Hermes Agent 教程,Hermes Agent 安装,AI智能体,AI Agent,开源AI,自我进化,持久记忆,Skills,自动化,Nous Research,消息机器人,自托管,消息网关,cron
 ---
 
 # Hermes Agent：可自托管的开源 AI 智能体
@@ -287,6 +287,7 @@ Serverless 闲置休眠，接近 $0。
 
 ## 相关阅读
 
+- [Hermes Agent 上手：Skill 与定时任务](/ai/hermesAgentGuide)：装好之后怎么写技能、排定时任务
 - [OpenClaw 开源 AI 助理部署指南](/ai/openclaw)：同类自托管助理的另一套实现
 - [AI Agent Skills 入门：从概念到可运行的技能包](/ai/agentSkills)：给智能体加可复用技能
 
