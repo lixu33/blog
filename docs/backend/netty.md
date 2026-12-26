@@ -46,7 +46,7 @@ Netty 把这些收进 `EventLoop`、`Pipeline`、`ByteBuf` 三个抽象里。
 
 ## 连接建立后数据怎么走
 
-<Figure src="https://img.lixu.dev/rest/2026/12/LNbekPk.png" alt="Netty 连接建立后的数据走向：boss EventLoopGroup 接收连接，worker EventLoopGroup 分配 EventLoop，Channel 注册到 Selector 后依次经过 ChannelPipeline 的入站和出站 Handler 链" caption="从 accept 到 Pipeline 的走向：第一行自左向右，第二行自右向左" />
+<Figure src="/figures/netty-flow.png" alt="Netty 连接建立后的数据走向：boss EventLoopGroup 接收连接，worker EventLoopGroup 分配 EventLoop，Channel 注册到 Selector 后依次经过 ChannelPipeline 的入站和出站 Handler 链" caption="从 accept 到 Pipeline 的走向：第一行自左向右，第二行自右向左" />
 
 - boss 组的 EventLoop 处理 `OP_ACCEPT`，拿到新连接。
 - 新 `Channel` 从 worker 组分配一个 EventLoop，并注册到该 EventLoop 的 `Selector`。

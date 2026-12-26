@@ -51,7 +51,7 @@ Hermes Agent 是一个自托管的智能体运行时。
 - 有工具：终端命令、文件读写、浏览器操作、网页抓取、代码执行，都在同一个推理循环里
 - 可沉淀流程：完成一次复杂任务后，把步骤整理成 `SKILL.md`，下次直接按技能执行
 
-<Figure src="https://img.lixu.dev/rest/2026/12/rWkdkPk.png" alt="Hermes Agent 的六个部件：消息平台接 Gateway，Gateway 连着模型层、工具层、记忆、技能库和调度" caption="六个部件的关系：Gateway 接消息平台，其余五个部件都在同一个进程里" />
+<Figure src="/figures/hermes-parts.png" alt="Hermes Agent 的六个部件：消息平台接 Gateway，Gateway 连着模型层、工具层、记忆、技能库和调度" caption="六个部件的关系：Gateway 接消息平台，其余五个部件都在同一个进程里" />
 
 <LayerStack :labels="['Gateway', '模型层', '工具层', '记忆', '技能库', '调度']" hint="点一个部件，看它负责什么">
 

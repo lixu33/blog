@@ -121,6 +121,8 @@ export default defineConfig({
         }),
   },
   markdown: {
+    // 默认 github-light 的蓝/紫 token 与米纸+陶土主题不符，换低饱和的 vitesse-light
+    theme: 'vitesse-light',
     config(md) {
       md.use(markdownArticle)
     }

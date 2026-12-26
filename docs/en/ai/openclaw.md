@@ -91,7 +91,7 @@ These capabilities also mean that you bear the consequences of mistakes and prom
 
 ## The Gateway Is the Orchestrator
 
-<Figure src="https://img.lixu.dev/rest/2026/12/XcVdkPk.png" alt="OpenClaw architecture: messaging apps call AI models and tools through the Gateway, then send replies back to the messaging app" caption="Messaging apps ⇄ Gateway ⇄ AI models / tools: requests, invocations, and replies all pass through the gateway" />
+<Figure src="/figures/openclaw-arch.png" alt="OpenClaw architecture: messaging apps call AI models and tools through the Gateway, then send replies back to the messaging app" caption="Messaging apps ⇄ Gateway ⇄ AI models / tools: requests, invocations, and replies all pass through the gateway" />
 
 The path of a request:
 
@@ -129,7 +129,7 @@ Proactive notifications are simply "cron trigger → same reasoning chain → de
 
 Data boundaries when running locally:
 
-<Figure src="https://img.lixu.dev/rest/2026/12/l4CekPk.png" alt="OpenClaw data boundaries: the gateway, filesystem, and local stores are on your device; model calls go out to cloud model services" caption="Data boundaries: the gateway, filesystem, and local stores are on the local machine; model calls go out through APIs" />
+<Figure src="/figures/openclaw-boundary.png" alt="OpenClaw data boundaries: the gateway, filesystem, and local stores are on your device; model calls go out to cloud model services" caption="Data boundaries: the gateway, filesystem, and local stores are on the local machine; model calls go out through APIs" />
 
 Model calls still go out to the network unless you switch to a local model.
 

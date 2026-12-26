@@ -87,7 +87,7 @@ The cost is one extra file-read round trip, plus the model has to be able to jud
 
 ## Loading flow
 
-<Figure src="https://img.lixu.dev/rest/2026/12/wneekPk.png" alt="Skills loading flow: a user request first checks the skill list; only if the description matches is the SKILL.md body read; other files are read on demand when referenced; finally, steps are executed" caption="Skills load on demand: if the description doesn't match, it's a normal conversation; only a match reads the body" />
+<Figure src="/figures/skills-loading.png" alt="Skills loading flow: a user request first checks the skill list; only if the description matches is the SKILL.md body read; other files are read on demand when referenced; finally, steps are executed" caption="Skills load on demand: if the description doesn't match, it's a normal conversation; only a match reads the body" />
 
 Writing the description clearly as "when to use" determines whether the body is read.
 

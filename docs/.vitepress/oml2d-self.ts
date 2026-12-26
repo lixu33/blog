@@ -41,7 +41,7 @@ export function buildOml2dSelf(t: Oml2dTexts) {
     mobileDisplay: true,
     mobileSize: { width: 130, height: 130 },
     // 默认 rgba(96,165,250,.9) 配 75% 白字对比度不够，换深一号的蓝保证图标文字看得清
-    primaryColor: 'rgba(37, 99, 235, 0.92)',
+    primaryColor: 'rgba(173, 79, 47, 0.92)',
     menus: {
       items: [
         {

@@ -129,7 +129,7 @@ The final configuration is stacked in this order; later layers replace earlier o
 3. The home-level `$DSH_HOME/cordis.patch.yml`, shared by all profiles
 4. Each `--patch <file>` on the command line
 
-<Figure src="https://img.lixu.dev/rest/2026/12/rYndkPk.png" alt="dsh configuration layering order: four layers—bundle patch, profile, home, command line—with each later layer replacing the previous one line by line with whole values" caption="Four-layer stacking order: each later layer replaces the previous one line by line with whole values, with no deep merge" />
+<Figure src="/figures/dsh-config-layers.png" alt="dsh configuration layering order: four layers—bundle patch, profile, home, command line—with each later layer replacing the previous one line by line with whole values" caption="Four-layer stacking order: each later layer replaces the previous one line by line with whole values, with no deep merge" />
 
 If a config change doesn't take effect, first look at the resulting stacked tree:
 

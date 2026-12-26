@@ -129,7 +129,7 @@ export function apply(ctx: Context) {
 3. home 级 `$DSH_HOME/cordis.patch.yml`，所有 profile 共享
 4. 命令行里的每个 `--patch <file>`
 
-<Figure src="https://img.lixu.dev/rest/2026/12/rYndkPk.png" alt="dsh 配置叠加顺序：bundle patch、profile、home、命令行四层，后一层按行整值替换前一层" caption="四层叠加顺序：后一层按行整值替换前一层，不做深合并" />
+<Figure src="/figures/dsh-config-layers.png" alt="dsh 配置叠加顺序：bundle patch、profile、home、命令行四层，后一层按行整值替换前一层" caption="四层叠加顺序：后一层按行整值替换前一层，不做深合并" />
 
 配置改了不生效，先看叠出来的树：
 
