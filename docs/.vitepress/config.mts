@@ -125,6 +125,7 @@ export default defineConfig({
       md.use(markdownArticle)
     }
   },
+  appearance: false,
   cleanUrls: true,
   // 带尾斜杠的入口会让主题的路由匹配失效（文章元数据取不到，日期渲染成 NaN），
   // 交给 Vercel 308 重定向到规范地址，避免非规范 URL 被索引
@@ -220,8 +221,9 @@ export default defineConfig({
     returnToTopLabel: '回到顶部',
     sidebarMenuLabel: '相关文章',
     lastUpdatedText: '上次更新于',
-    // 设置logo
-    logo: '/logo.png',
+    // C2：站名放宋体字标，logo 换成手绘小浪花 mark
+    siteTitle: '烟霞不系舟',
+    logo: '/mark.svg',
     nav: navZH,
     socialLinks: [
       { icon: 'github', link: 'https://github.com/lixu33/blog' }
@@ -280,6 +282,20 @@ export default defineConfig({
     head.push(['meta', { name: 'twitter:title', content: title }])
     head.push(['meta', { name: 'twitter:description', content: description || pageSiteDesc }])
 
+    // 2.5 分享图：文章页用 scripts/gen-covers.mjs 生成的 1200×630 封面，
+    //     其他页面退回站点 logo；twitter 卡片按有无封面切换
+    const coverRel = `og/${rawPath.replace(/\.md$/, '').replace(/\//g, '-')}.png`
+    const hasCover = isArticle && fs.existsSync(path.join(DOCS_DIR, 'public', coverRel))
+    const ogImage = hasCover ? `${siteUrl}/${coverRel}` : `${siteUrl}/logo.png`
+    head.push(['meta', { property: 'og:image', content: ogImage }])
+    head.push(['meta', { name: 'twitter:image', content: ogImage }])
+    head.push(['meta', { name: 'twitter:card', content: hasCover ? 'summary_large_image' : 'summary' }])
+    if (hasCover) {
+      head.push(['meta', { property: 'og:image:width', content: '1200' }])
+      head.push(['meta', { property: 'og:image:height', content: '630' }])
+      head.push(['meta', { property: 'og:image:alt', content: title }])
+    }
+
     // 3. JSON-LD 结构化数据（文章页 → BlogPosting；首页 → WebSite）
     if (isArticle) {
       const fm = pageData.frontmatter
@@ -293,7 +309,7 @@ export default defineConfig({
         author: { '@type': 'Person', name: authorName },
         publisher: { '@type': 'Person', name: authorName },
         mainEntityOfPage: url,
-        image: `${siteUrl}/logo.png`,
+        image: ogImage,
         keywords: Array.isArray(fm.tags) ? fm.tags.join(', ') : ''
       }
       head.push(['script', { type: 'application/ld+json' }, JSON.stringify(jsonLd)])

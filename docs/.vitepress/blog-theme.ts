@@ -34,6 +34,8 @@ const blogTheme = getThemeConfig({
   themeColor: 'el-blue',
   // 文章默认作者
   author: '烟霞不系舟',
+  // C2：文章页去掉左侧「相关文章」栏（右边留目录），版面回到 700 栏 + TOC
+  recommend: false,
   // 评论（giscus）——放顶层，中文/英文站都生效
   // 注意：曾只配置在 locales/en.ts，导致中文文章页无评论
   comment: {

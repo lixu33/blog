@@ -1,0 +1,44 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// C2「烟霞手记」全站小修：导航条、文章页 kicker、正文衬线化
+// 只放跨页共用的部分；首页样式在 components/HomeC2.vue 里
+// ─────────────────────────────────────────────────────────────────────────────
+
+// 导航条：宋体站名 + 更淡的菜单文字
+.VPNavBarTitle .title {
+  font-family: var(--c2-serif);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.VPNavBarTitle .logo {
+  width: 26px;
+  height: 26px;
+}
+.VPNavBarMenuLink {
+  font-size: 15px;
+  color: var(--vp-c-text-2);
+}
+.VPNavBarMenuLink.active,
+.VPNavBarMenuLink:hover {
+  color: var(--vp-c-brand-1);
+}
+.VPNavBarSearch .DocSearch-Button {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: transparent;
+}
+
+// 文章页：导语（meta 后的第一段）改宋体，像杂志开篇
+.vp-doc .meta-des + p {
+  font-family: var(--c2-serif);
+  font-size: 22px;
+  line-height: 1.8;
+  color: var(--vp-c-text-2);
+}
+
+@media (max-width: 640px) {
+  .vp-doc .meta-des + p {
+    font-size: 18px;
+    line-height: 1.8;
+  }
+}

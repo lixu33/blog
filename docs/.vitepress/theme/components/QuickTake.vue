@@ -21,17 +21,18 @@ const heading = computed(
 <style>
 .article-quicktake {
   margin: 24px 0 30px;
-  padding: 16px 22px 14px;
-  border-left: 3px solid var(--vp-c-brand-1);
-  border-radius: 0 12px 12px 0;
-  background: var(--vp-c-brand-soft);
+  padding: 15px 20px 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 14px;
+  background: var(--vp-c-bg-soft);
 }
 
 .article-quicktake__title {
   margin-bottom: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   color: var(--vp-c-brand-1);
 }
 

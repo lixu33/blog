@@ -8,6 +8,9 @@ import StepTabs from './components/StepTabs.vue'
 import Steps from './components/Steps.vue'
 import LayerStack from './components/LayerStack.vue'
 import Compare from './components/Compare.vue'
+import HomeC2 from './components/HomeC2.vue'
+import ArticleKicker from './ArticleKicker.vue'
+import ArticleRelated from './ArticleRelated.vue'
 import { defineComponent, h, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 
@@ -19,6 +22,9 @@ import './user-theme.css'
 
 // 文章页版式（Phase 1 改版：正文排版、章节编号、图注、阅读进度）
 import './article.scss'
+
+// C2 全站小修（导航条、导语宋体）
+import './c2.scss'
 
 // 看板娘菜单图标收口到同源。
 // l2d-widget 把菜单的 icon 字段（'mdi:bed'）硬编码成 `https://api.iconify.design/<prefix>/<name>.svg`
@@ -388,7 +394,9 @@ const Layout = defineComponent({
       h(BlogTheme.Layout, { key: localeIndex.value }, {
         ...slots,
         // 在文章页标题区之前注入阅读进度条 + 章节计数（非文章页自己会渲染为空）
-        'doc-before': () => [slots['doc-before']?.(), h(ReadingProgress)]
+        'doc-before': () => [slots['doc-before']?.(), h(ReadingProgress), h(ArticleKicker)],
+        // 文末「相关阅读」（mock 里的底部推荐列表）
+        'doc-after': () => [slots['doc-after']?.(), h(ArticleRelated)]
       })
   }
 })
@@ -408,5 +416,7 @@ export default {
     app.component('Steps', Steps)
     app.component('LayerStack', LayerStack)
     app.component('Compare', Compare)
+    // C2 首页（docs/index.md 与 docs/en/index.md 用 layout:page + <HomeC2 />）
+    app.component('HomeC2', HomeC2)
   }
 }
