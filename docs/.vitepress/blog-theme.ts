@@ -56,7 +56,7 @@ const blogTheme = getThemeConfig({
   buttonAfterArticle: {
     openTitle: '请我喝杯咖啡 ☕️',
     closeTitle: '下次一定 👋🏻',
-    content: '<img src="https://img.lixu.dev/rest/2024/05/t7g1meK.webp">',
+    content: '<img src="/figures/tip-qr.png">',
     icon: 'wechatPay'
   },
   // 看板娘（l2d-widget）：鲸鱼娘 Live2D（Cubism 3），PC 与移动端均显示，移动端单独小尺寸

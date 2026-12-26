@@ -164,11 +164,11 @@ export default defineConfig({
     ['meta', { name: "baidu-site-verification", content: "codeva-4Bhgo9DJEi" }],
     // 默认 og 标签（文章页会被下方 transformHead 覆盖为动态值）
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:image', content: `${siteUrl}/logo.png` }],
+    ['meta', { property: 'og:image', content: `${siteUrl}/og/default.png` }],
     ['meta', { name: 'twitter:card', content: 'summary' }],
     ['meta', { name: 'twitter:title', content: siteTitle }],
     ['meta', { name: 'twitter:description', content: siteDesc }],
-    ['meta', { name: 'twitter:image', content: `${siteUrl}/logo.png` }],
+    ['meta', { name: 'twitter:image', content: `${siteUrl}/og/default.png` }],
     // 统计：Google Analytics 4（度量 ID G-231Y53GHPL），走**同域第一方反代**以在大陆可用。
     // 背景：www.googletagmanager.com / www.google-analytics.com 在大陆被墙；Vercel 的边缘节点在墙外，
     // 所以由 vercel.json 的 rewrites 把 /ga/js 与 /ga/g/collect 反代到 Google —— 页面只请求 blog.lixu.dev，
@@ -288,7 +288,7 @@ export default defineConfig({
     //     其他页面退回站点 logo；twitter 卡片按有无封面切换
     const coverRel = `og/${rawPath.replace(/\.md$/, '').replace(/\//g, '-')}.png`
     const hasCover = isArticle && fs.existsSync(path.join(DOCS_DIR, 'public', coverRel))
-    const ogImage = hasCover ? `${siteUrl}/${coverRel}` : `${siteUrl}/logo.png`
+    const ogImage = hasCover ? `${siteUrl}/${coverRel}` : `${siteUrl}/og/default.png`
     head.push(['meta', { property: 'og:image', content: ogImage }])
     head.push(['meta', { name: 'twitter:image', content: ogImage }])
     head.push(['meta', { name: 'twitter:card', content: hasCover ? 'summary_large_image' : 'summary' }])

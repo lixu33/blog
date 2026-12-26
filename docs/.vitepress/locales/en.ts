@@ -15,7 +15,7 @@ export const themeEN = defineLocaleConfig({
   buttonAfterArticle: {
     openTitle: 'Buy Me A ☕️',
     closeTitle: 'Bye Bye 👋🏻',
-    content: '<img src="https://img.lixu.dev/rest/2024/05/t7g1meK.webp">',
+    content: '<img src="/figures/tip-qr.png">',
     icon: 'wechatPay',
   },
   article: {
