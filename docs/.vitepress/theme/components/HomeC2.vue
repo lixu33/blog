@@ -540,6 +540,17 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
     font-size: 13px;
     gap: 6px;
   }
+  .home-c2 .c2-series a {
+    padding: 8px 0;
+  }
+  .home-c2 .c2-all {
+    display: inline-block;
+    padding: 8px 0;
+  }
+  .home-c2 .c2-sub a {
+    display: inline-block;
+    padding: 10px 0;
+  }
   .home-c2 .c2-foot {
     flex-direction: column;
     gap: 5px;

@@ -117,5 +117,8 @@ const dateOf = (p: { meta: Record<string, any> }) => postDate(p.meta.date)
   .article-related .ar-row b {
     font-size: 17px;
   }
+  .article-related .ar-series {
+    padding: 8px 0;
+  }
 }
 </style>

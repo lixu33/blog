@@ -7,3 +7,30 @@
 }
 
 // 原首页径向渐变 + bg.webp 背景随 C2 首页（components/HomeC2.vue，layout: page）一起退役。
+
+// ── 键盘焦点：只在键盘 Tab 时出现的主题色描边 ─────────────────────────────
+// 默认 UA 的 outline 是黑色（1px/4px），和纸感不搭。
+// 同时列 button/input/textarea/select，覆盖 VitePress 自带同权重 focus 规则。
+:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+// 鼠标点击等非键盘焦点不画轮廓
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// 手机上的「目录」按钮（VPLocalNav）可点高度补到 36px
+@media (max-width: 959px) {
+  .VPLocalNavOutlineDropdown > button {
+    min-height: 36px;
+  }
+}

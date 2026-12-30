@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useData } from 'vitepress'
+import { useTablist } from '../useTablist'
 
 const props = defineProps<{ labels: string[]; hint?: string }>()
 const { localeIndex } = useData()
-const active = ref(0)
+const { active, uid, tabs, select, onKeydown } = useTablist(() => props.labels.length)
 const tip = computed(
   () => props.hint?.trim() || (localeIndex.value === 'en' ? 'Click a layer to see what it does' : '点任意一层，看它负责什么')
 )
@@ -14,16 +15,20 @@ const tip = computed(
   <div class="article-layerstack">
     <div class="article-layerstack__hint">{{ tip }}</div>
     <div class="article-layerstack__body">
-      <div class="article-layerstack__stack" role="tablist">
+      <div class="article-layerstack__stack" role="tablist" @keydown="onKeydown">
         <button
           v-for="(label, i) in labels"
           :key="i"
+          :ref="(el) => { if (el) tabs[i] = el as HTMLButtonElement }"
+          :id="`${uid}-tab-${i}`"
           type="button"
           role="tab"
           class="article-layerstack__layer"
           :class="{ 'is-active': active === i }"
           :aria-selected="active === i"
-          @click="active = i"
+          :aria-controls="`${uid}-panel-${i}`"
+          :tabindex="active === i ? 0 : -1"
+          @click="select(i)"
         >
           <span class="article-layerstack__idx">{{ String(i + 1).padStart(2, '0') }}</span>
           <span>{{ label }}</span>
@@ -34,9 +39,11 @@ const tip = computed(
           v-for="(label, i) in labels"
           v-show="active === i"
           :key="i"
+          :id="`${uid}-panel-${i}`"
           class="article-layerstack__pane"
           :class="{ 'motion-pane-in': active === i }"
           role="tabpanel"
+          :aria-labelledby="`${uid}-tab-${i}`"
         >
           <slot :name="`layer${i}`" />
         </div>

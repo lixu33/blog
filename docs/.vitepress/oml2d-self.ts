@@ -38,7 +38,8 @@ export function buildOml2dSelf(t: Oml2dTexts) {
     },
     position: 'bottom-left',
     size: { width: 220, height: 220 },
-    mobileDisplay: true,
+    // 手机屏 130px 的看板娘会压住首页 lead 卡（实测重叠 114×35），移动端直接不显示
+    mobileDisplay: false,
     mobileSize: { width: 130, height: 130 },
     // 默认 rgba(96,165,250,.9) 配 75% 白字对比度不够，换深一号的蓝保证图标文字看得清
     primaryColor: 'rgba(173, 79, 47, 0.92)',

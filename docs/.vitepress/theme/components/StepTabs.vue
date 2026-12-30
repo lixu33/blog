@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { useTablist } from '../useTablist'
 
-defineProps<{ labels: string[] }>()
-const active = ref(0)
+const props = defineProps<{ labels: string[] }>()
+const { active, uid, tabs, select, onKeydown } = useTablist(() => props.labels.length)
 </script>
 
 <template>
   <div class="article-steptabs">
-    <div class="article-steptabs__nav" role="tablist">
+    <div class="article-steptabs__nav" role="tablist" @keydown="onKeydown">
       <button
         v-for="(label, i) in labels"
         :key="i"
+        :ref="(el) => { if (el) tabs[i] = el as HTMLButtonElement }"
+        :id="`${uid}-tab-${i}`"
         type="button"
         role="tab"
         class="article-steptabs__tab"
         :class="{ 'is-active': active === i }"
         :aria-selected="active === i"
-        @click="active = i"
+        :aria-controls="`${uid}-panel-${i}`"
+        :tabindex="active === i ? 0 : -1"
+        @click="select(i)"
       >
         <span class="article-steptabs__num">{{ i + 1 }}</span>
         <span>{{ label }}</span>
@@ -27,9 +31,11 @@ const active = ref(0)
         v-for="(label, i) in labels"
         v-show="active === i"
         :key="i"
+        :id="`${uid}-panel-${i}`"
         class="article-steptabs__pane"
         :class="{ 'motion-pane-in': active === i }"
         role="tabpanel"
+        :aria-labelledby="`${uid}-tab-${i}`"
       >
         <slot :name="`step${i}`" />
       </div>
@@ -131,6 +137,7 @@ const active = ref(0)
     width: 100%;
     justify-content: flex-start;
     white-space: nowrap;
+    min-height: 36px;
   }
 
   .article-steptabs__tab > span:last-child {
