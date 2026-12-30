@@ -30,7 +30,7 @@ import './c2.scss'
 // 架构图/原理图组件（内联 SVG）
 import './diagram.scss'
 
-// 动效 token / 全局基线（design.md）
+// 动效 token / 全局基线（skill: blog-design-system）
 import './motion.scss'
 
 // 看板娘菜单图标收口到同源。
