@@ -100,7 +100,7 @@ const { active, uid, tabs, select, onKeydown } = useTablist(() => props.labels.l
   border-radius: 999px;
   background: var(--vp-c-bg);
   font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 

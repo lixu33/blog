@@ -30,7 +30,7 @@ const heading = computed(
 .article-quicktake__title {
   margin-bottom: 6px;
   font-family: var(--vp-font-family-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   color: var(--vp-c-brand-1);

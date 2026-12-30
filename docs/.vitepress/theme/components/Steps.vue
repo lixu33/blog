@@ -55,7 +55,7 @@ defineProps<{ labels: string[] }>()
   align-items: center;
   justify-content: center;
   background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-2);
   font-family: var(--vp-font-family-mono);
   font-size: 12.5px;
   font-weight: 600;

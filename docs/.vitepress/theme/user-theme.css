@@ -31,6 +31,9 @@ html[theme] {
   --c2-serif: "Noto Serif SC", "Songti SC", "SimSun", "STSong", Georgia, serif;
 
   --vp-nav-bg-color: rgba(248, 244, 236, 0.88);
+
+  /* 选中文字：淡陶土底，替掉浏览器默认蓝 */
+  --c2-selection: rgba(173, 79, 47, 0.18);
 }
 
 /* 表格在窄屏横向滚动：否则多列表格会被压成一字一行（手机上尤其明显） */

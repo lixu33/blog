@@ -187,7 +187,6 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 
       <footer class="c2-foot">
         <span>{{ T.foot }}</span>
-        <span class="c2-fmono">RSS · GITHUB · 关于</span>
       </footer>
     </section>
   </div>
@@ -209,7 +208,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 }
 .home-c2 .c2-label {
   font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--vp-c-brand-1);
@@ -300,15 +299,19 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
   border-bottom: 1px solid var(--vp-c-divider);
   text-decoration: none;
   color: inherit;
+  transition: border-color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .home-c2 .c2-post:last-child {
   border-bottom: 0;
+}
+.home-c2 .c2-post:hover {
+  border-bottom-color: var(--vp-c-brand-1);
 }
 .home-c2 .c2-pmeta {
   display: flex;
   gap: 12px;
   font-family: var(--vp-font-family-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--vp-c-brand-1);
 }
@@ -349,6 +352,10 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
   border-radius: 16px;
   padding: 22px 24px 24px;
   margin: 10px 0 6px;
+  transition: border-color var(--motion-dur-fast) var(--motion-ease-out);
+}
+.home-c2 .c2-post--lead:hover {
+  border-color: var(--vp-c-brand-1);
 }
 .home-c2 .c2-post--lead h3 {
   font-size: 32px;
@@ -406,7 +413,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 }
 .home-c2 .c2-series li span {
   font-family: var(--vp-font-family-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--vp-c-text-3);
   letter-spacing: 0.06em;
 }
@@ -435,7 +442,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 }
 .home-c2 .c2-sub a {
   font-family: var(--vp-font-family-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--vp-c-brand-1);
   text-decoration: none;
@@ -452,7 +459,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 }
 .home-c2 .c2-fmono {
   font-family: var(--vp-font-family-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 

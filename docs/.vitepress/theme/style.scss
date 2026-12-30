@@ -28,6 +28,12 @@ summary:focus-visible,
   outline: none;
 }
 
+// 选中文字：淡陶土色，替掉系统默认蓝
+::selection {
+  background: var(--c2-selection);
+  color: var(--vp-c-text-1);
+}
+
 // 手机上的「目录」按钮（VPLocalNav）可点高度补到 36px
 @media (max-width: 959px) {
   .VPLocalNavOutlineDropdown > button {

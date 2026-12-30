@@ -36,7 +36,7 @@ const date = computed(() => postDate(frontmatter.value.date))
   align-items: center;
   gap: 10px;
   font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   line-height: 1.4;
   color: var(--vp-c-brand-1);

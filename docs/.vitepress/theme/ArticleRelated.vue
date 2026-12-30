@@ -72,7 +72,7 @@ const dateOf = (p: { meta: Record<string, any> }) => postDate(p.meta.date)
 }
 .article-related .ar-series {
   font-family: var(--vp-font-family-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   color: var(--vp-c-text-3);
   text-decoration: none;
@@ -101,7 +101,7 @@ const dateOf = (p: { meta: Record<string, any> }) => postDate(p.meta.date)
 .article-related .ar-row small {
   flex: none;
   font-family: var(--vp-font-family-mono);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   color: var(--vp-c-text-3);
 }

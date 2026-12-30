@@ -104,11 +104,10 @@ function formatDate(date: string): string {
   display: block;
   text-decoration: none;
   color: inherit;
-  transition: opacity var(--motion-dur-fast) var(--motion-ease-out);
 }
 
-.article-link:hover {
-  opacity: 0.8;
+.article-link:hover .article-title {
+  color: var(--vp-c-brand-1);
 }
 
 .article-header {
@@ -123,8 +122,9 @@ function formatDate(date: string): string {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 600;
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
   flex: 1;
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .article-date {

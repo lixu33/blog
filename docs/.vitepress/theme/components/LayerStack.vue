@@ -110,7 +110,7 @@ const tip = computed(
 
 .article-layerstack__idx {
   font-family: var(--vp-font-family-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   opacity: 0.75;
 }
