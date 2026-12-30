@@ -457,12 +457,6 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
   font-size: 12.5px;
   color: var(--vp-c-text-3);
 }
-.home-c2 .c2-fmono {
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-}
-
 @media (max-width: 900px) {
   .home-c2 .c2-wrap {
     width: calc(100% - 32px);

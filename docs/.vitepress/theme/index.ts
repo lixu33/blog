@@ -12,6 +12,7 @@ import Compare from './components/Compare.vue'
 import HomeC2 from './components/HomeC2.vue'
 import ArticleKicker from './ArticleKicker.vue'
 import ArticleRelated from './ArticleRelated.vue'
+import NotFound from './NotFound.vue'
 import { defineComponent, h, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 
@@ -285,34 +286,6 @@ function wrapTables() {
   })
 }
 
-/** 404 页：VitePress 只生成一个 404.html（lang 跟站点，全中文），
- * 英文站访问不存在的路径会落到同一个页面，这里按 URL 前缀补英文文案。 */
-const NOT_FOUND_EN = {
-  title: 'PAGE NOT FOUND',
-  quote:
-    "But if you don't change your direction, and if you keep looking, you may end up where you are heading.",
-  linkText: 'Take me home'
-}
-
-function patchNotFound() {
-  if (typeof window === 'undefined') return
-  if (!window.location.pathname.startsWith('/en')) return
-  const box = document.querySelector('.NotFound')
-  if (!box) return
-
-  if (document.documentElement.lang !== 'en') document.documentElement.lang = 'en'
-  const setText = (sel: string, text: string) => {
-    const el = box.querySelector(sel)
-    if (el && (el.textContent || '').trim() !== text) el.textContent = text
-  }
-  setText('.title', NOT_FOUND_EN.title)
-  setText('.quote', NOT_FOUND_EN.quote)
-  setText('.action a', NOT_FOUND_EN.linkText)
-
-  const link = box.querySelector('.action a')
-  if (link && link.getAttribute('href') !== '/en/') link.setAttribute('href', '/en/')
-}
-
 const Layout = defineComponent({
   setup(_, { slots }) {
     const { localeIndex, theme } = useData()
@@ -378,12 +351,10 @@ const Layout = defineComponent({
         scheduled = false
         wrapTables() // 表格横向滚动，中英都生效
         applyPageSleepState() // 文章页让看板娘休息，回列表页唤醒
-        patchNotFound() // 404 页：按 URL 前缀决定语言，与 locale 无关
         if (localeIndex.value !== 'en') return
         patchHardcodedZhUi()
       }
       wrapTables()
-      patchNotFound()
       patchHardcodedZhUi() // 走一次，处理首屏已渲染的部分
       // SPA 路由切换时 DOM 变化不一定触发 observer，低频轮询兜底（路径未变时开销可忽略）
       setInterval(applyPageSleepState, 800)
@@ -400,6 +371,8 @@ const Layout = defineComponent({
     return () =>
       h(BlogTheme.Layout, { key: localeIndex.value }, {
         ...slots,
+        // 自定义 404：纸感排版 + 中英双语（按 URL 前缀判断语言）
+        'not-found': () => h(NotFound),
         // 在文章页标题区之前注入阅读进度条 + 章节计数（非文章页自己会渲染为空）
         'doc-before': () => [slots['doc-before']?.(), h(ReadingProgress), h(ArticleKicker)],
         // 文末「相关阅读」（mock 里的底部推荐列表）
