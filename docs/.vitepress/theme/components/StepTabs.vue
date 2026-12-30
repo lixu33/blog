@@ -80,7 +80,7 @@ const active = ref(0)
 }
 
 .article-steptabs__tab.is-active {
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-2);
   border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
 }

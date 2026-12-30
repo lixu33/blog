@@ -97,7 +97,7 @@ const tip = computed(
 .article-layerstack__layer.is-active {
   border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-2);
   font-weight: 600;
 }
 
