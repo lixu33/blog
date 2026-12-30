@@ -76,6 +76,7 @@ const dateOf = (p: { meta: Record<string, any> }) => postDate(p.meta.date)
   letter-spacing: 0.1em;
   color: var(--vp-c-text-3);
   text-decoration: none;
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .article-related .ar-series:hover {
   color: var(--vp-c-brand-1);
@@ -95,6 +96,7 @@ const dateOf = (p: { meta: Record<string, any> }) => postDate(p.meta.date)
   font-weight: 700;
   line-height: 1.45;
   color: var(--vp-c-text-1);
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .article-related .ar-row small {
   flex: none;

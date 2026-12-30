@@ -279,6 +279,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
   margin-left: auto;
   font-size: 13px;
   color: var(--vp-c-text-3);
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .home-c2 .c2-all:hover {
   color: var(--vp-c-brand-1);
@@ -330,6 +331,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
   padding: 0;
   text-wrap: balance;
   color: var(--vp-c-text-1);
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .home-c2 .c2-post p {
   margin: 8px 0 0;
@@ -397,6 +399,7 @@ const hrefOf = (p: { route: string }) => withBase(p.route)
 .home-c2 .c2-series a {
   color: var(--vp-c-text-1);
   text-decoration: none;
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .home-c2 .c2-series a:hover {
   color: var(--vp-c-brand-1);

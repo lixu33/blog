@@ -104,7 +104,7 @@ function formatDate(date: string): string {
   display: block;
   text-decoration: none;
   color: inherit;
-  transition: all 0.2s ease;
+  transition: opacity var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .article-link:hover {

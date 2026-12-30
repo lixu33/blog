@@ -28,6 +28,7 @@ const active = ref(0)
         v-show="active === i"
         :key="i"
         class="article-steptabs__pane"
+        :class="{ 'motion-pane-in': active === i }"
         role="tabpanel"
       >
         <slot :name="`step${i}`" />
@@ -65,7 +66,12 @@ const active = ref(0)
   font-size: 13px;
   line-height: 1.5;
   cursor: pointer;
-  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  transition: background-color var(--motion-dur-fast) var(--motion-ease-out), color var(--motion-dur-fast) var(--motion-ease-out),
+    border-color var(--motion-dur-fast) var(--motion-ease-out), transform var(--motion-dur-fast) var(--motion-ease-out);
+}
+
+.article-steptabs__tab:active {
+  transform: scale(0.98);
 }
 
 .article-steptabs__tab:hover {

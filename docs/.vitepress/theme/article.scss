@@ -124,7 +124,7 @@
       font-weight: 500;
       line-height: 22px;
       text-decoration: none;
-      transition: color 0.25s;
+      transition: color var(--motion-dur-fast) var(--motion-ease-out);
     }
 
     .tags .link:hover {
@@ -238,7 +238,7 @@
   tr {
     background-color: transparent;
     border-top: 0;
-    transition: background-color 0.2s;
+    transition: background-color var(--motion-dur-fast) var(--motion-ease-out);
   }
 
   tr:nth-child(2n) {

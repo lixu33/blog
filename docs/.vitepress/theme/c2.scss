@@ -17,6 +17,7 @@
 .VPNavBarMenuLink {
   font-size: 15px;
   color: var(--vp-c-text-2);
+  transition: color var(--motion-dur-fast) var(--motion-ease-out);
 }
 .VPNavBarMenuLink.active,
 .VPNavBarMenuLink:hover {

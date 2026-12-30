@@ -217,7 +217,7 @@ function formatFullDate(date: string): string {
   border-radius: 50%;
   background: var(--vp-c-brand-1);
   box-shadow: 0 0 0 3px var(--vp-c-bg), 0 0 8px var(--vp-c-brand-soft);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform var(--motion-dur-fast) var(--motion-ease-out), box-shadow var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .timeline-item:hover::before {
@@ -239,7 +239,7 @@ function formatFullDate(date: string): string {
   font-weight: 500;
   color: var(--vp-c-text-1);
   text-decoration: none;
-  transition: color 0.2s ease, transform 0.2s ease;
+  transition: color var(--motion-dur-fast) var(--motion-ease-out), transform var(--motion-dur-fast) var(--motion-ease-out);
   line-height: 1.6;
 }
 
@@ -257,7 +257,7 @@ function formatFullDate(date: string): string {
   background: var(--vp-c-bg-soft);
   color: var(--vp-c-text-2);
   border: 1px solid var(--vp-c-divider);
-  transition: color 0.2s ease, border-color 0.2s ease;
+  transition: color var(--motion-dur-fast) var(--motion-ease-out), border-color var(--motion-dur-fast) var(--motion-ease-out);
 }
 
 .timeline-tag:hover {

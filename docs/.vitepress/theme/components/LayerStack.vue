@@ -35,6 +35,7 @@ const tip = computed(
           v-show="active === i"
           :key="i"
           class="article-layerstack__pane"
+          :class="{ 'motion-pane-in': active === i }"
           role="tabpanel"
         >
           <slot :name="`layer${i}`" />
@@ -80,7 +81,12 @@ const tip = computed(
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: border-color var(--motion-dur-fast) var(--motion-ease-out), background-color var(--motion-dur-fast) var(--motion-ease-out),
+    color var(--motion-dur-fast) var(--motion-ease-out), transform var(--motion-dur-fast) var(--motion-ease-out);
+}
+
+.article-layerstack__layer:active {
+  transform: scale(0.98);
 }
 
 .article-layerstack__layer:hover {

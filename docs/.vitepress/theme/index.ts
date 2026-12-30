@@ -30,6 +30,9 @@ import './c2.scss'
 // 架构图/原理图组件（内联 SVG）
 import './diagram.scss'
 
+// 动效 token / 全局基线（design.md）
+import './motion.scss'
+
 // 看板娘菜单图标收口到同源。
 // l2d-widget 把菜单的 icon 字段（'mdi:bed'）硬编码成 `https://api.iconify.design/<prefix>/<name>.svg`
 // 在运行时去拉（见 node_modules/.../l2d-widget/dist/index.js 的 createMenuButton），是个跨域第三方请求，
