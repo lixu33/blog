@@ -1,6 +1,6 @@
 ---
 isTimeLine: true
-title: dsh 定制：插件、配置与沙箱
+title: DeepSeek Harness 定制：插件、配置与沙箱
 description: 从 Node 20 下启动失败、--port 报未知参数、补丁覆盖整个 config 块这些现场出发，讲 dsh 的 Node 24.9 要求、插件 apply 生命周期、四层配置叠加、ToolDefinition 注册与三档沙箱边界。
 date: 2026-11-11
 updated: 2026-12-31
@@ -19,7 +19,7 @@ head:
     content: DeepSeek Harness, dsh, AI Agent, 智能体框架, Cordis, 插件, profile, 沙箱, headless, ToolDefinition, DeepSeek
 ---
 
-# dsh 定制：插件、配置与沙箱
+# DeepSeek Harness 定制：插件、配置与沙箱
 
 在 Node 20 环境里照着一篇入门文执行 `npx @deepseek-ai/dsh web`，进程还没开始监听就退出了：`@deepseek-ai/dsh` 在 npm 上的 `engines.node` 要求 `>=24.9.0`，而流传的几篇入门文还写着 `^20.19 || >=22`。换上 Node 24.9 后，`dsh --port 8080 web` 又报未知参数，因为 `--port` 得写在 launcher 参数后面。
 
@@ -169,7 +169,7 @@ export function apply(ctx: Context) {
 ## 相关阅读
 
 - [Agent Skills：一份 SKILL.md 的差距](/ai/agentSkills)：dsh 的技能同样是插件，先弄清 `SKILL.md` 的加载机制更好上手
-- [Hermes：一个进程的智能体](/ai/hermesAgent)：另一种自托管 harness，常驻网关，技能靠任务沉淀
+- [Hermes：所有部件都在一个进程里](/ai/hermesAgent)：另一种自托管 harness，常驻网关，技能靠任务沉淀
 - [OpenClaw：消息、记忆与权限](/ai/openclaw)：把 agent 接进消息平台的部署形态
 
 ## 参考

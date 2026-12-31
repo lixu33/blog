@@ -121,7 +121,7 @@ Sequential writes are the prerequisite for these mechanisms: an append-only log 
 ## Related Reading
 
 - [Redis Slowdown: Single Thread, Encoding, and Master Switchover](/en/backend/redis): the division of labor between cache and message queue
-- [Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): consumer configuration on the Spring side
+- [Spring Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): consumer configuration on the Spring side
 - [Netty: one thread handles hundreds of connections](/en/backend/netty): custom network protocols in high-throughput scenarios
 
 ## References

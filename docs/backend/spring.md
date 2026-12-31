@@ -272,7 +272,7 @@ protected void doDispatch(HttpServletRequest request, HttpServletResponse respon
 
 ## 相关阅读
 
-- [Boot 3 自动配置静默失效](/backend/springBoot)：自动配置与启动流程如何建立在容器之上
+- [Spring Boot 3 自动配置静默失效](/backend/springBoot)：自动配置与启动流程如何建立在容器之上
 - [JNA 调 .so：long、内存与回调](/backend/jna)：需要调原生库时的 JNI/JNA 选择
 - [Redis 变慢：单线程、编码与切主](/backend/redis)：Spring 缓存抽象背后的数据结构
 - [Netty 一条线程管几百连接](/backend/netty)：Reactor 模型在 Netty 里的落地

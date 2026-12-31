@@ -162,7 +162,7 @@ The simplest way to avoid this is to add the `--init` flag to `docker run`, lett
 
 - [K8s Takes Over Containers: Objects, Networking, and Troubleshooting](/en/devops/k8s): Scheduling, service discovery, and troubleshooting after images enter the cluster
 - [Caddy Goes Live: Certificates, Reverse Proxy, and Troubleshooting](/en/devops/caddy): When running a web service in a container, let Caddy handle reverse proxying and certificates
-- [Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): Build and configuration loading before packaging an application into an image
+- [Spring Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): Build and configuration loading before packaging an application into an image
 
 ## References
 

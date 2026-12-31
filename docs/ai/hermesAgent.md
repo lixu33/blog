@@ -1,6 +1,6 @@
 ---
 isTimeLine: true
-title: Hermes：一个进程的智能体
+title: Hermes：所有部件都在一个进程里
 description: 从自己拼 Bot、定时任务和记忆库越拼越散说起，讲 Hermes Agent 如何用一个网关进程托管状态、工具、技能与调度，以及安装、换模型、接平台、cron 与子代理、Docker 和 VPS 部署、成本与权限边界的实际取舍。
 date: 2026-08-01
 updated: 2026-12-31
@@ -19,7 +19,7 @@ head:
       content: Hermes Agent,Hermes Agent 教程,Hermes Agent 安装,AI智能体,AI Agent,开源AI,自我进化,持久记忆,Skills,自动化,Nous Research,消息机器人,自托管,消息网关,cron
 ---
 
-# Hermes：一个进程的智能体
+# Hermes：所有部件都在一个进程里
 
 想在服务器上挂一个能主动发消息、能跑命令、还记得上个月聊过什么的助理，通常得自己拼一个 Bot 框架，再补上定时任务、日志和记忆库，组件越加越散。Hermes Agent（Nous Research 出品，MIT 许可）把这些部件收进一个网关进程，全部状态落在 `~/.hermes` 一个目录，备份和迁移只搬这个目录。
 

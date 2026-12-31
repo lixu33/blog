@@ -172,7 +172,7 @@ TLS 是这套配合的标准答案：客户端与服务端在握手时用 RSA �
 ## 相关阅读
 
 - [JNA 调 .so：long、内存与回调](/backend/jna)：调用 OpenSSL 等 native 加密库
-- [Boot 3 自动配置静默失效](/backend/springBoot)：密钥配置与加密服务的接入
+- [Spring Boot 3 自动配置静默失效](/backend/springBoot)：密钥配置与加密服务的接入
 - [Redis 变慢：单线程、编码与切主](/backend/redis)：缓存里敏感数据该怎么处理
 
 ## 参考

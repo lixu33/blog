@@ -162,7 +162,7 @@ docker inspect <id> --format '{{.State.ExitCode}} {{.State.OOMKilled}}'
 
 - [K8s 接管容器：对象、网络与排障](/devops/k8s)：镜像进集群之后的调度、服务发现与排障
 - [Caddy 上线：证书、反代与排错](/devops/caddy)：容器里跑 Web 服务时，反代和证书交给它
-- [Boot 3 自动配置静默失效](/backend/springBoot)：把应用打成镜像前的构建与配置加载
+- [Spring Boot 3 自动配置静默失效](/backend/springBoot)：把应用打成镜像前的构建与配置加载
 
 ## 参考
 

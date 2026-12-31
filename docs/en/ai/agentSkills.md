@@ -200,7 +200,7 @@ Add three sections to the README: dependencies, configuration items (environment
 
 ## Related Reading
 
-- [Hermes: A Single-Process Agent](/en/ai/hermesAgent): the host environment for running these skills
+- [Hermes: All Components in One Process](/en/ai/hermesAgent): the host environment for running these skills
 - [OpenClaw: Messages, Memory & Permissions](/en/ai/openclaw): a complete example of message platform integration
 
 ## References

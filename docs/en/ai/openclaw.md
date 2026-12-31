@@ -253,7 +253,7 @@ Keep the first deployment to three things or fewer: one platform, one model, one
 
 ## Related Reading
 
-- [Hermes: A Single-Process Agent](/en/ai/hermesAgent): Another architecture for a gateway-style assistant
+- [Hermes: All Components in One Process](/en/ai/hermesAgent): Another architecture for a gateway-style assistant
 - [Agent Skills: The Gap in a SKILL.md](/en/ai/agentSkills): How to write and load skill packages
 
 ## References

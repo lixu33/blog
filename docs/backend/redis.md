@@ -168,7 +168,7 @@ WAIT 1 0
 ## 相关阅读
 
 - [acks=all 仍丢消息：ISR 与副本](/backend/kafka)：缓存之外的异步消息路径
-- [Boot 3 自动配置静默失效](/backend/springBoot)：缓存接入与失效策略的落地位置
+- [Spring Boot 3 自动配置静默失效](/backend/springBoot)：缓存接入与失效策略的落地位置
 - [Spring 注解失效：容器与代理链](/backend/spring)：缓存与容器 Bean 的关系
 - [AES 别用 ECB，RSA 只包密钥](/security/aes)：缓存里敏感数据的加密方式
 

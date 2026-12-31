@@ -1,7 +1,7 @@
 ---
 isTimeLine: true
 sticky: 2
-title: Boot 3 自动配置静默失效
+title: Spring Boot 3 自动配置静默失效
 description: Spring Boot 3.x 升级后自建 starter 的自动配置静默不生效：spring.factories 到 AutoConfiguration.imports 的注册变化，DeferredImportSelector 决定的加载顺序与条件注解，启动扩展点与 --debug 排查。
 date: 2023-07-15
 updated: 2026-12-31
@@ -19,7 +19,7 @@ head:
     content: Spring Boot,自动配置,条件注解,启动流程,AutoConfiguration.imports,Spring Boot 3
 ---
 
-# Boot 3 自动配置静默失效
+# Spring Boot 3 自动配置静默失效
 
 升级到 Spring Boot 3.x 后，自建 starter 的自动配置静默不生效：应用照常启动，日志里没有报错，直到注入时才发现对应的 Bean 不存在。问题出在注册文件、加载顺序或条件判断中的某一环，只能从这三处逐个往回查。
 

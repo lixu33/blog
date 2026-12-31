@@ -253,7 +253,7 @@ sudo ufw allow from <你的IP> to any port 18789
 
 ## 相关阅读
 
-- [Hermes：一个进程的智能体](/ai/hermesAgent)：网关型助理的另一种架构
+- [Hermes：所有部件都在一个进程里](/ai/hermesAgent)：网关型助理的另一种架构
 - [Agent Skills：一份 SKILL.md 的差距](/ai/agentSkills)：技能包怎么写、怎么加载
 
 ## 参考

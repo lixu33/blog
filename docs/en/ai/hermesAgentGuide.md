@@ -103,9 +103,9 @@ Hermes can execute shell commands, read and write files, and send messages on yo
 
 ## Related reading
 
-- [Hermes: A Single-Process Agent](/en/ai/hermesAgent): overall architecture, installation, and deployment
+- [Hermes: All Components in One Process](/en/ai/hermesAgent): overall architecture, installation, and deployment
 - [Agent Skills: The Gap in a SKILL.md](/en/ai/agentSkills): layering and examples for SKILL.md
-- [dsh Customization: Plugins, Configuration, and Sandbox](/en/ai/dsh): another way to add skills to an agent
+- [DeepSeek Harness Customization: Plugins, Configuration, and Sandbox](/en/ai/dsh): another way to add skills to an agent
 
 ## References
 

@@ -272,7 +272,7 @@ protected void doDispatch(HttpServletRequest request, HttpServletResponse respon
 
 ## Related Reading
 
-- [Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): how auto-configuration and the startup flow are built on top of the container
+- [Spring Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): how auto-configuration and the startup flow are built on top of the container
 - [Calling .so with JNA: long, Memory, and Callbacks](/en/backend/jna): choosing between JNI and JNA when you need to call native libraries
 - [Redis Slowdown: Single Thread, Encoding, and Master Switchover](/en/backend/redis): the data structures behind Spring's cache abstraction
 - [Netty: one thread handles hundreds of connections](/en/backend/netty): how the Reactor model is implemented in Netty

@@ -172,7 +172,7 @@ This minimizes the number of asymmetric operations, and all high-volume traffic 
 ## Related Reading
 
 - [Calling .so with JNA: long, Memory, and Callbacks](/en/backend/jna): calling native cryptographic libraries such as OpenSSL
-- [Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): integrating key configuration and encryption services
+- [Spring Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): integrating key configuration and encryption services
 - [Redis Slowdown: Single Thread, Encoding, and Master Switchover](/en/backend/redis): how to handle sensitive data in cache
 
 ## References

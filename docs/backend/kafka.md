@@ -121,7 +121,7 @@ fetch.min.bytes=1
 ## 相关阅读
 
 - [Redis 变慢：单线程、编码与切主](/backend/redis)：缓存与消息队列的分工
-- [Boot 3 自动配置静默失效](/backend/springBoot)：Spring 侧的消费者配置
+- [Spring Boot 3 自动配置静默失效](/backend/springBoot)：Spring 侧的消费者配置
 - [Netty 一条线程管几百连接](/backend/netty)：高吞吐场景下的自定义网络协议
 
 ## 参考

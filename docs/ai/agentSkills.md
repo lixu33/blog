@@ -202,7 +202,7 @@ README 里补三段：依赖、配置项（环境变量）、一个最小示例�
 
 ## 相关阅读
 
-- [Hermes：一个进程的智能体](/ai/hermesAgent)：运行这些技能的主机环境
+- [Hermes：所有部件都在一个进程里](/ai/hermesAgent)：运行这些技能的主机环境
 - [OpenClaw：消息、记忆与权限](/ai/openclaw)：消息平台接入的完整例子
 
 ## 参考

@@ -102,9 +102,9 @@ Hermes 能执行 shell、读写文件，还能替你发消息，所以先在独�
 
 ## 相关阅读
 
-- [Hermes：一个进程的智能体](/ai/hermesAgent)：整体结构、安装与部署
+- [Hermes：所有部件都在一个进程里](/ai/hermesAgent)：整体结构、安装与部署
 - [Agent Skills：一份 SKILL.md 的差距](/ai/agentSkills)：SKILL.md 的分层与示例
-- [dsh 定制：插件、配置与沙箱](/ai/dsh)：另一种给 agent 加技能的做法
+- [DeepSeek Harness 定制：插件、配置与沙箱](/ai/dsh)：另一种给 agent 加技能的做法
 
 ## 参考
 
