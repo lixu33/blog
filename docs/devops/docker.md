@@ -160,9 +160,9 @@ docker inspect <id> --format '{{.State.ExitCode}} {{.State.OOMKilled}}'
 
 ## 相关阅读
 
-- [Kubernetes 入门指南](/devops/k8s)：镜像进集群之后的调度、服务发现与排障
-- [Caddy 入门：自动 HTTPS 与反向代理](/devops/caddy)：容器里跑 Web 服务时，反代和证书交给它
-- [Spring Boot 自动配置与启动流程](/backend/springBoot)：把应用打成镜像前的构建与配置加载
+- [K8s 接管容器：对象、网络与排障](/devops/k8s)：镜像进集群之后的调度、服务发现与排障
+- [Caddy 上线：证书、反代与排错](/devops/caddy)：容器里跑 Web 服务时，反代和证书交给它
+- [Boot 3 自动配置静默失效](/backend/springBoot)：把应用打成镜像前的构建与配置加载
 
 ## 参考
 

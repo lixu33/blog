@@ -1,9 +1,9 @@
 ---
 isTimeLine: true
-title: "Getting Started with Hermes Agent: Skills and Scheduled Tasks"
-description: "After installing Hermes Agent, how to make it do work for you: define workflows in SKILL.md and schedule jobs with cron. Covers writing the description, splitting references, no-agent script mode, delivery and time zones, and a weekly inspection example."
+title: "Every Monday 9:40: Skill and cron inspection"
+description: "Starting from a Monday 9:40 automated inspection task: when SKILL.md's description triggers, how to split references when the body exceeds 200 lines, plus cron's no-agent script mode, delivery time zone, and first verification."
 date: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-31
 tags:
 - AI Agent
 - Open-source tools
@@ -16,50 +16,40 @@ head:
 - - meta
   - name: keywords
     content: Hermes Agent,Hermes Agent Tutorial,Skill,SKILL.md,cron,Scheduled Tasks,no-agent,Automation,Self-hosted
-translatedFrom: bc258ce6a2012613
+translatedFrom: 1f4fac2773b86ed1
 ---
-# Getting Started with Hermes Agent: Skills and Scheduled Tasks
+# Every Monday 9:40: Skill and cron inspection
 
-Most people who install Hermes Agent ask a few questions in the chat box, then set it aside. It can hold a conversation, but the repetitive daily work still gets done by them.
+Every Monday at 9:40 a.m., a cron job runs `weekly-check.sh` to check whether the build passes, whether the live pages have broken links, and whether all cover images are present, then assembles the findings into a single message and sends it. When everything is normal, it replies with just one line.
 
-This post is for people who already have it installed but haven't started using Skills and cron yet.
-
-By the end, you'll have two things: a SKILL.md that gets triggered correctly, and an inspection task that runs on schedule by itself.
+Most people who install Hermes Agent ask a few questions in the chat box and then leave it at that. It can hold a conversation, but you're still doing the repetitive daily work yourself. What's missing is two things: a `SKILL.md` that gets triggered correctly, and a check task that runs on its own schedule.
 
 <QuickTake>
 
-- SKILL.md handles "how": the description says when to use it, and the body lays out the steps and criteria
-- cron handles "when": no-agent mode runs a script, and stdout becomes the message directly
-- A ready-made example: a site inspection task every Monday at 9:40
+- SKILL.md covers “how”: the description says when to use it, and the body gives the steps and criteria
+- cron covers “when”: in no-agent mode you attach a script, and stdout becomes the message directly
+- A ready-made example: a site check task every Monday at 9:40
 
 </QuickTake>
 
-## The Big Picture: How a Weekly Inspection Task Runs
+## A single check task: how two files divide the work
 
-Every Monday morning at 9:40, a cron task runs `weekly-check.sh`.
-
-It checks a few things: whether the build passes, whether the live pages have broken links, and whether all covers are present. Then it stitches the findings into a paragraph and sends it. If everything is fine, it's one line.
-
-This setup is made of two parts: a `SKILL.md` that spells out "what to check and how," and a cron job that handles "when to check."
+The check script only does the checking. When it runs and who receives the result are handled by cron, while what to check and what counts as a failure are written in the skill. The two live in different places on disk and are created in completely different ways:
 
 | Component | What it handles | Where |
 | --- | --- | --- |
 | SKILL.md | Steps and criteria | `~/.hermes/skills/` |
-| cron | Timing and delivery | `hermes cron create` |
+| cron | Schedule and delivery | `hermes cron create` |
 
-## SKILL.md: Write a manual that reminds you of its existence at the right moment
+## Put when to trigger in the description, not what it does
 
-A skill is a directory under `~/.hermes/skills/` containing a `SKILL.md` file.
+A skill is simply a directory under `~/.hermes/skills/` containing a `SKILL.md`: the file starts with YAML `name` and `description`, followed by the body. At startup, Hermes only loads each skill's name and description into context—a few dozen tokens per entry—and reads the body only when it decides the task at hand matches.
 
-The file header is YAML with `name` and `description`, and the body follows.
+So the description should say “when to use it”: a copy-editing skill can say “smooth out sentences and fix typos in Chinese drafts”, and it will only come to mind when you say “help me tidy up this piece”; write “what this skill does” instead, and it won't trigger.
 
-At startup, Hermes only loads each skill's name and description into context — a few dozen tokens each.
+## Keep only steps in the body: split into references if over 200 lines
 
-It only reads the body once it judges that the task at hand matches.
-
-So the description should state "when to use it." For example, a copy-editing skill says "smooth out sentences and fix typos in Chinese drafts" — only when you say "help me tidy up this piece" will it remember that skill exists.
-
-The body should contain the steps and criteria; it just needs to be something you can follow. The skeleton of `weekly-check` looks like this:
+The body should contain steps and criteria—just enough to follow. The skeleton of `weekly-check` looks like this: beyond the front matter, there are only three executable actions, each with a command or output format:
 
 ```markdown
 ---
@@ -74,27 +64,19 @@ description: Use when 要做每周巡检：build、链接和封面检查。
 3. 输出三行以内的摘要
 ```
 
-If SKILL.md gets too long, you'll hit a wall.
+An overlong SKILL.md hits a wall: `skill_manage` has a hook in front of it that rejects writes beyond 200 lines or 12 KB and tells you to move details into `references/`. So keep only steps and a table of contents in the body, put details in `references/xxx.md`, and read them when needed.
 
-There's a hook on `skill_manage`: anything over 200 lines or 12 KB gets rejected outright, with a prompt to split the details into `references/`.
+When editing an existing skill, read the current file first. If you reconstruct `old_string` from memory, it won't match eight times out of ten—I've fallen into that trap more than once. More detailed loading mechanics and examples are in [Agent Skills: The Gap in a SKILL.md](/en/ai/agentSkills).
 
-So keep only the steps and a table of contents in the body, and put the details in `references/xxx.md`, to be read when needed.
+## Two cron modes: stdout becomes the message directly
 
-When editing an existing skill, read the current file first. If you assemble `old_string` from memory, eight times out of ten it won't match — I've stepped on this rake more than once.
-
-For a more detailed explanation of the loading mechanism and examples, see [AI Agent Skills 入门](/en/ai/agentSkills).
-
-## cron: Run itself on schedule
-
-There are two ways to use cron.
-
-One is to give it a prompt: each time it opens a new session and lets the agent find tools and do the work itself:
+cron has two modes, differing in whether the model needs to make decisions on the spot. In one, you provide a prompt; each run starts a new session and lets the agent find and use tools on its own, with no need to write a script in advance:
 
 ```bash
 hermes cron create '0 8 * * *' '读一下今天的公告，三条以内发我' --deliver origin
 ```
 
-The other is called no-agent: you attach a script that doesn't go through the model, and stdout is used directly as the message. The weekly inspection uses this one:
+The other is called no-agent: you attach a script, the model is bypassed, and stdout is treated as the message directly. Whatever it outputs is what gets sent—this is what fixed routines like the weekly check use:
 
 ```bash
 hermes cron create '40 9 * * 1' \
@@ -105,44 +87,27 @@ hermes cron create '40 9 * * 1' \
   --timezone Asia/Shanghai
 ```
 
-Scripts go under `~/.hermes/scripts/`; `.sh` files run with bash, and any other extension runs as Python.
+Scripts live under `~/.hermes/scripts/`; `.sh` files run with bash and other extensions run as Python. No output means no message—all check tasks should work this way: if everything is fine, don't bother anyone.
 
-If there's no output, no message is sent — all inspection-type tasks should work this way: if everything is fine, don't bother anyone.
+## After creating it, run it manually first: exit code 0 is not enough
 
-After creating it, first run `hermes cron list` to check the next run, then run `hermes cron run <id>` to trigger it manually once.
+After creating it, run `hermes cron list` to check the next run, then `hermes cron run <id>` to run it manually once. Checking the status alone isn't enough: a script with exit code 0 may still report a failure in its text, so go by the message that was sent. One-off tasks don't need a cron expression; use an ISO time directly, for example `hermes cron create '2026-12-31T20:00:00' ...`.
 
-Checking the status alone isn't enough: a script can exit with code 0 while the message body still says it failed — what counts is the text that gets sent.
+## Who needs cron: the tasks you repeat every day
 
-For one-off tasks, just specify an ISO time, e.g. `hermes cron create '2026-12-31T20:00:00' ...`.
+If you have fixed daily routines—backups, checks, daily reports, scheduled summaries—a SKILL.md plus one cron job is well worth it. If you only ask a few occasional questions and have no fixed workflow, the chat box is enough; don't overcomplicate it.
 
-## Pitfalls I've hit
+## It can execute shell: tighten the boundaries first
 
-- Writing the description as "what this skill does" → it won't trigger; write "when to use it"
-- SKILL.md too long → rejected by the hook; split it into references
-- Assembling old_string from memory when editing a skill → read the file first
-- Only checking cron status → the message body is what counts
+Hermes can execute shell commands, read and write files, and send messages on your behalf, so try it first on a separate machine or in a container rather than granting production access right away. Don't put keys in prompts or SKILL.md; use environment variables or a credentials file with permissions 600. For actions that can't be undone—sending external messages, deleting files, spending money—have it ask first.
 
-## Who It's For, and Who It Isn't
+## Related reading
 
-If you have a fixed, repetitive routine every day — backups, health checks, daily reports, scheduled summaries — it's well worth writing a SKILL.md plus a single cron entry.
-
-If you only ask a few casual questions now and then and don't have much of a fixed workflow, the chat box is enough — no need to go to the trouble.
-
-## Boundaries
-
-Hermes can run shell commands, read and write files, and even send messages on your behalf. Try it first on a separate machine or in a container; don't start by granting it production environment permissions.
-
-Don't put keys into prompts or SKILL.md; use environment variables, or a credentials file with 600 permissions.
-
-For irreversible operations like sending external messages, deleting files, or spending money, have it ask first.
-
-## Related Reading
-
-- [Hermes Agent: A Self-Hostable Open-Source AI Agent](/en/ai/hermesAgent): overall architecture, installation, and deployment
-- [AI Agent Skills Primer: From Concept to a Runnable Skill Package](/en/ai/agentSkills): the layering of SKILL.md and examples
-- [dsh: Making the Agent Main Loop a Plugin Too](/en/ai/dsh): another approach to adding skills to an agent
+- [Hermes: A Single-Process Agent](/en/ai/hermesAgent): overall architecture, installation, and deployment
+- [Agent Skills: The Gap in a SKILL.md](/en/ai/agentSkills): layering and examples for SKILL.md
+- [dsh Customization: Plugins, Configuration, and Sandbox](/en/ai/dsh): another way to add skills to an agent
 
 ## References
 
-- [Hermes Agent Official Documentation](https://hermes-agent.nousresearch.com/docs)
-- [GitHub Repository](https://github.com/NousResearch/hermes-agent)
+- [Hermes Agent official documentation](https://hermes-agent.nousresearch.com/docs)
+- [GitHub repository](https://github.com/NousResearch/hermes-agent)

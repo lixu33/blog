@@ -1,9 +1,9 @@
 ---
 isTimeLine: true
-title: Caddy 入门：自动 HTTPS 与反向代理
-description: Caddy v2 的安装、Caddyfile 基本语法与反向代理配置。重点说明自动 HTTPS 的触发条件、为什么不需要写 tls 指令、rate_limit 为什么会在启动时报错，以及 validate/reload 的正确用法。
+title: Caddy 上线：证书、反代与排错
+description: 从域名配好就自动申请证书、rate_limit 却报 unrecognized directive 两个现场出发，讲自动 HTTPS 的前提与失败原因、反向代理与负载均衡配置、插件必须编译进二进制带来的指令缺失、指令顺序与常用中间件，以及 validate/reload 和管理 API 的运维用法。
 date: 2024-05-15
-updated: 2026-12-30
+updated: 2026-12-31
 tags:
 - Web服务器
 - Caddy
@@ -19,23 +19,17 @@ head:
     content: Caddy, Caddyfile, 自动 HTTPS, 反向代理, caddy validate, caddy reload, encode gzip
 ---
 
-# Caddy 入门：自动 HTTPS 与反向代理
+# Caddy 上线：证书、反代与排错
 
-Caddy 默认会自动申请和续期证书，域名配好就能用。前提是 80/443 能从公网访问，且需要的模块确实编译进了二进制——这两点决定了照着教程操作会不会卡住。
+域名写进 Caddyfile、80/443 开着，Caddy 就会自动申请并续期证书；但同一份配置里写 `rate_limit`，得到的却是 `Error: adapting config using caddyfile: unrecognized directive: rate_limit`。
 
-## Caddy 与其他 Web 服务器的差别在哪
+## 默认就 HTTPS：插件却要编译
 
-Caddy 用 Go 编写，和 Nginx/Apache 最大的区别是**默认行为**。
+Caddy 用 Go 编写，和 Nginx、Apache 最大的区别在默认行为：域名配置好后自动申请并续期证书，不需要额外写任何 TLS 指令；配置文件是 Caddyfile（也有 JSON 原生格式），几十行就能表达常见需求。单个二进制意味着插件在编译时选定，这和 Nginx 的模块化思路不同，会带来「指令存在但不可用」的问题，代价是插件必须自定义编译，`xcaddy build` 是常用操作。
 
-- 域名配置好后自动申请并续期证书，不需要额外写任何 TLS 指令
-- 配置文件是 Caddyfile（也有 JSON 原生格式），几十行就能表达常见需求
-- 单个二进制，插件在编译时选定（这点和 Nginx 的模块化思路不同，会带来「指令存在但不可用」的问题，见「查当前二进制支持哪些指令」）
+## rate_limit 报错：先查模块再查语法
 
-代价：插件必须自定义编译，`xcaddy build` 是常用操作。
-
-## 安装
-
-Debian/Ubuntu 推荐用官方源安装。
+Debian/Ubuntu 推荐用官方源安装，把 keyring 和源列表配好再装包。完整命令如下：
 
 ```bash
 sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
@@ -45,13 +39,13 @@ sudo apt update
 sudo apt install caddy
 ```
 
-macOS 用 `brew` 安装。
+macOS 用 `brew` 安装，装完同样是单个二进制：
 
 ```bash
 brew install caddy
 ```
 
-需要额外插件时从源码构建。
+需要额外插件时从源码构建。`go install` 和 `xcaddy build` 是两条常用路径：
 
 ```bash
 go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
@@ -59,9 +53,17 @@ go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
 xcaddy build --with github.com/caddyserver/ratelimit
 ```
 
-注意 `go get` 的旧写法在 Go 1.17 之后不再用于安装可执行文件。`go install ...@version` 才是现在的安装方式。
+注意 `go get` 的旧写法在 Go 1.17 之后不再用于安装可执行文件，`go install ...@version` 才是现在的安装方式。直接在配置里写 `rate_limit` 会报错：
 
-## Caddyfile 最小示例
+```
+Error: adapting config using caddyfile: unrecognized directive: rate_limit
+```
+
+它来自第三方插件 `github.com/mholt/caddy-ratelimit`，得用 `xcaddy build --with github.com/mholt/caddy-ratelimit` 重新编译才能用，这是「教程能跑、本机报错」最常见的原因。Caddy 的指令集取决于编译时选了哪些模块，`caddy list-modules` 可以列出当前二进制实际有什么，排查「指令不认」时先确认模块是否存在，再怀疑语法。
+
+## 最小 Caddyfile：域名与文件服务
+
+最小的静态站点配置只有三件事：匹配域名、设置根目录、开启静态文件服务。对应的 Caddyfile 如下：
 
 ```caddyfile
 example.com {
@@ -70,19 +72,11 @@ example.com {
 }
 ```
 
-三件事：匹配域名、设置根目录、开启静态文件服务。
+`*` 在这里表示「匹配所有请求」，是路径匹配器，不是通配域名。这种组合就是静态站点和博客的完整配置，证书全自动，`root` 指到站点目录、`file_server` 负责出文件。
 
-`*` 在这里表示「匹配所有请求」，是路径匹配器，不是通配域名。
+## 卡在 obtaining certificate：80/443 与 DNS
 
-## 自动 HTTPS：什么时候会触发
-
-不需要写 `tls` 指令。只要 Caddyfile 里出现的是一个域名（且 80/443 可从公网访问），Caddy 就会自动申请并续期证书。
-
-1. 向 Let's Encrypt 或 ZeroSSL 申请证书（ACME）
-2. 自动完成 HTTP-01 或 TLS-ALPN-01 校验
-3. 到期前自动续期
-
-自动 HTTPS 失败大多来自这几种情况。
+不需要写 `tls` 指令，只要 Caddyfile 里出现的是一个域名，且 80/443 可从公网访问，Caddy 就会自动申请并续期证书：先向 Let's Encrypt 或 ZeroSSL 申请证书（ACME），自动完成 HTTP-01 或 TLS-ALPN-01 校验，到期前自动续期。多个域名块写在同一 Caddyfile 时，证书各自独立申请。
 
 | 现象 | 原因 |
 |---|---|
@@ -90,7 +84,7 @@ example.com {
 | 申请成功但浏览器报证书错误 | 域名解析没指向本机，或中间有 CDN 回源配置错误 |
 | 内网域名申请失败 | 内网域名无法完成 ACME 校验，需要 DNS-01 挑战或自签证书 |
 
-自定义证书（内网、已有证书）才需要 `tls`。
+自定义证书（内网、已有证书）才需要 `tls`。示例：
 
 ```caddyfile
 internal.example.com {
@@ -100,7 +94,7 @@ internal.example.com {
 }
 ```
 
-本地/内网想用 Caddy 自签也可以。
+本地/内网想用 Caddy 自签也可以。在全局块写 `local_certs`：
 
 ```caddyfile
 {
@@ -108,7 +102,9 @@ internal.example.com {
 }
 ```
 
-## 反向代理
+## 反代：一行转发与多后端
+
+把内网服务（面板、API、数据库管理界面）暴露到域名，一行 `reverse_proxy` 就能省掉单独的 Nginx。最小配置如下：
 
 ```caddyfile
 example.com {
@@ -116,7 +112,7 @@ example.com {
 }
 ```
 
-多后端 + 负载均衡策略可以这样配。
+多后端加负载均衡策略时可以这样配。`lb_policy` 可选 `least_conn`、`ip_hash`、`random`、`first`，`health_uri` 和 `health_interval` 做健康检查：
 
 ```caddyfile
 example.com {
@@ -128,15 +124,11 @@ example.com {
 }
 ```
 
-反向代理的几个实用点：
+反代默认透传 `X-Forwarded-For`、`X-Forwarded-Proto`，后端拿真实 IP 不用额外配置，WebSocket 也自动支持，无需处理 `Upgrade` 头。上游是 HTTPS 时用 `reverse_proxy https://backend:8443`，自签证书加 `transport http { tls_insecure_skip_verify }`，仅测试环境使用。
 
-- 自动透传 `X-Forwarded-For`、`X-Forwarded-Proto`，后端拿真实 IP 不用额外配置
-- WebSocket 自动支持，无需 `Upgrade` 头处理
-- 上游是 HTTPS 时用 `reverse_proxy https://backend:8443`，自签证书加 `transport http { tls_insecure_skip_verify }`（仅测试环境）
+## 指令顺序与常用中间件
 
-## 路由与中间件
-
-Caddy 的指令按固定顺序执行（`encode` → `reverse_proxy` 等有内建顺序），要强制自定义顺序时用 `route`。
+Caddy 的指令按固定顺序执行，`encode` → `reverse_proxy` 这类都有内建顺序，配置里怎么写不决定谁先跑。要强制自定义顺序时用 `route`，把匹配和处理器包进一个块：
 
 ```caddyfile
 example.com {
@@ -150,9 +142,7 @@ example.com {
 }
 ```
 
-### 压缩
-
-`gzip` 指令在 v2 里已被 `encode` 取代。
+`gzip` 指令在 v2 里已被 `encode` 取代，写成 `encode zstd gzip` 就能同时开两种压缩。完整配置如下：
 
 ```caddyfile
 example.com {
@@ -162,7 +152,7 @@ example.com {
 }
 ```
 
-### 常见中间件
+常见中间件可以叠在同一个站点块里：安全响应头、访问日志和静态压缩文件优先。下面的配置同时打开了这三样：
 
 ```caddyfile
 example.com {
@@ -190,64 +180,43 @@ example.com {
 }
 ```
 
-### `rate_limit` 不是内置指令
+## 改完配置：validate 再 reload
 
-直接写 `rate_limit` 会报错。
-
-```
-Error: adapting config using caddyfile: unrecognized directive: rate_limit
-```
-
-它来自第三方插件 `github.com/mholt/caddy-ratelimit`，得用 `xcaddy build --with github.com/mholt/caddy-ratelimit` 重新编译才能用。这是「教程能跑、我的机器报错」最常见的原因。Caddy 的指令集取决于编译时选了哪些模块，`caddy list-modules` 可以列出当前二进制实际有什么。
-
-## 运维要点
-
-### 先验证再重载
+修改配置后直接 `restart` 会中断连接，`reload` 是零停机的方式，`validate` 则能在重载前抓出语法错误，避免服务起不来。两条命令的用法如下：
 
 ```bash
 caddy validate --config /etc/caddy/Caddyfile   # 只校验，不生效
 sudo systemctl reload caddy                    # 平滑重载，不断连接
 ```
 
-修改配置后直接 `restart` 会中断连接；`reload` 是零停机的方式。`validate` 能在重载前抓出语法错误，避免服务起不来。
-
-### 格式化
+Caddyfile 有统一格式，改完跑一次 `caddy fmt` 就能对齐缩进和括号。加上 `--overwrite` 直接写回文件：
 
 ```bash
 caddy fmt --overwrite /etc/caddy/Caddyfile
 ```
 
-### 查当前二进制支持哪些指令
+排查「指令不认」时，先确认模块是否存在，再怀疑语法。当前二进制支持哪些模块可以用 `caddy list-modules` 过滤：
 
 ```bash
 caddy list-modules | grep -i ratelimit
 ```
 
-排查「指令不认」时，先确认模块是否存在，再怀疑语法。
-
-### 管理 API
-
-Caddy 在 `localhost:2019` 暴露配置 API，`caddy reload` 实际就是向它 POST 配置。
+Caddy 在 `localhost:2019` 暴露配置 API，`caddy reload` 实际就是向它 POST 配置，容器化部署时这条路径也是做动态配置的入口。查看当前生效配置和 Prometheus 指标分别用两个接口：
 
 ```bash
 curl localhost:2019/config/          # 查看当前生效配置
 curl localhost:2019/metrics          # Prometheus 指标
 ```
 
-这条路径也是容器化部署时做动态配置的入口。
+## 本地预览：file-server 与 reverse-proxy
 
-## 典型用法
-
-- 静态站点 / 博客：`root` + `file_server`，证书全自动
-- 反向代理：把内网服务（面板、API、数据库管理界面）暴露到域名，省掉单独的 Nginx
-- 本地开发：`caddy file-server --browse` 一行起服务，或 `caddy reverse-proxy --from :80 --to :3000`
-- 多站点共存：多个域名块写在同一 Caddyfile，证书各自独立申请
+本地开发不用写配置文件。`caddy file-server --browse` 一行起静态服务并带目录浏览，`caddy reverse-proxy --from :80 --to :3000` 一行反代到本地端口。
 
 ## 相关阅读
 
 - [Docker 上线：镜像、数据与排障](/devops/docker)：用 compose 起服务再交给 Caddy 反代
-- [Kubernetes 入门指南](/devops/k8s)：多副本部署时的入口与证书
-- [Next.js 全栈应用入门](/frontend/nextjs)：前端服务的生产部署方式
+- [K8s 接管容器：对象、网络与排障](/devops/k8s)：多副本部署时的入口与证书
+- [Next.js 16：路由、缓存与边界](/frontend/nextjs)：前端服务的生产部署方式
 
 ## 参考
 

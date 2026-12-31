@@ -1,9 +1,9 @@
 ---
 isTimeLine: true
-title: "dsh: Making the Agent Main Loop a Plugin Too"
-description: DeepSeek Harness (dsh) puts the tool registry, sessions, sandbox, and the agent main loop all in the plugin layer. This covers its Node version requirements, startup and configuration, the profile override order, how to write a ToolDefinition, the three sandbox tiers, and how to troubleshoot configs that don't take effect and port parameter errors.
+title: "dsh Customization: Plugins, Configuration, and Sandbox"
+description: Starting from Node 20 startup failures, "--port" being reported as an unknown argument, and patches overwriting the entire config block, this post covers dsh's Node 24.9 requirement, the plugin apply lifecycle, four-layer config merging, ToolDefinition registration, and the boundaries of the three sandbox tiers.
 date: 2026-11-11
-updated: 2026-11-11
+updated: 2026-12-31
 tags:
 - AI Agent
 - Open-source tools
@@ -17,78 +17,44 @@ head:
 - - meta
   - name: keywords
     content: DeepSeek Harness,dsh,AI Agent,Agent Framework,Cordis,Plugin,profile,Sandbox,headless,ToolDefinition,DeepSeek
-translatedFrom: 25446a33f4f06bda
+translatedFrom: b20193509ad0c6e9
 ---
-# dsh: Making the Agent Main Loop a Plugin Too
+# dsh Customization: Plugins, Configuration, and Sandbox
 
-When you want to add your own tool to a local agent, you usually get stuck at the same point.
+In a Node 20 environment, following an introductory article to run `npx @deepseek-ai/dsh web`, the process exits before it starts listening: `@deepseek-ai/dsh` on npm declares `engines.node` as `>=24.9.0`, while several circulating introductory articles still say `^20.19 || >=22`. After switching to Node 24.9, `dsh --port 8080 web` reports an unknown argument, because `--port` must come after the launcher arguments.
 
-The tool registry and main loop are both baked into the framework; you can't change them, so you either fork or wait for an upstream merge.
+When editing `cordis.patch.yml`, changing just one config item overwrote the other items in the same block, because the patch replaces the entire `config` by whole-value line replacement. These scenarios all point to the same thing: dsh separates the launcher, profile, and plugin capabilities into different layers, each with its own arguments and replacement rules.
 
-DeepSeek Harness (command name `dsh`, open-sourced by DeepSeek AI under the MIT license) moves these into the configuration layer.
-
-Tools, sessions, sandboxes, and model adapters are all plugins, and the agent main loop itself can be swapped out.
-
-Below, I'll cover things in the order you'll encounter them during installation: version, startup, how configs stack, and how to write plugins.
-
-The version referenced here is `@deepseek-ai/dsh` 0.2.2-rc.1 on npm. It's officially marked as a developer preview, so the API will change.
+DeepSeek Harness (command name `dsh`, open-sourced by DeepSeek AI under the MIT license) puts the tool registry, sessions, sandbox, and model adapters into the plugin layer. To add your own tool to a local agent, you no longer need to fork the framework or wait for an upstream merge—and the agent main loop itself can also be replaced.
 
 <QuickTake>
 
-- Tools, sessions, sandboxes, and model adapters are all plugins; the agent main loop itself can also be swapped out
-- Check Node before installing: `engines.node` requires `>=24.9.0`; the `^20.19 || >=22` in older tutorials is outdated
-- Configuration stacks in four layers from bundle to `--patch`, replacing whole values line by line with no deep merge
-- Sandbox permissions have three levels: `read-only`, `workspace-write`, and `danger-full-access`
+- Tools, sessions, sandbox, and model adapters are all plugins; the agent main loop itself can also be replaced
+- Check Node before installing: `engines.node` requires `>=24.9.0`; the `^20.19 || >=22` in old tutorials is outdated
+- Configuration stacks in four layers, from bundles to `--patch`, replacing whole values by line with no deep merge
+- Three sandbox permission levels: `read-only`, `workspace-write`, `danger-full-access`
 
 </QuickTake>
 
-## What it actually handles
+## From Node 24.9: Startup and Workspace
 
-An agent is a model plus a harness. dsh doesn't touch the model half.
-
-It handles the layer that lets the model read and write files, run commands, be constrained by permissions, and leave an audit trail of calls.
-
-Compared with web-based chat, the difference is where the actions take place.
-
-Web chat only lets you upload attachments, and intermediate steps are invisible. dsh operates directly in the directory you specify, and every tool call and return is written to the session log so you can inspect it later.
-
-Under the hood is the Cordis plugin framework; the author wrote a paper explaining the design.
-
-For me, only one point matters: there is no privileged core; all capability registrations are reversible side effects.
-
-When a plugin is unloaded, its tools, listeners, and timers are cleaned up together.
-
-That's why you can swap implementations without forking.
-
-## Check the Node version first
-
-On npm, `@deepseek-ai/dsh` requires `engines.node` to be `>=24.9.0`.
-
-Several introductory articles currently circulating say `^20.19 || >=22`, but that's from an older version. Follow them and startup will fail.
+The version is based on `@deepseek-ai/dsh` 0.2.2-rc.1 on npm; it is officially labeled a developer preview, so interfaces will change. `engines.node` requires `>=24.9.0`; the `^20.19 || >=22` written in several currently circulating introductory articles is the requirement for older versions, and following it will fail at startup. Confirm the version before starting the service:
 
 ```bash
 node -v            # 需要 v24.9.0 及以上
 npx @deepseek-ai/dsh web
 ```
 
-It listens on `http://127.0.0.1:3080` by default, and launching it locally opens the browser automatically. Two commonly used options:
+By default, it listens on `http://127.0.0.1:3080`, and starting it locally automatically opens a browser. `--no-open` starts the service without opening a browser; `--port 8080` changes the port, but `--port` is a web app argument and must come after the launcher arguments, as in `dsh --profile web --port 8080`. If placed before them, the launcher treats it as its own option and reports an unknown argument.
 
 ```bash
 npx @deepseek-ai/dsh web --no-open      # 只起服务，不开浏览器
 npx @deepseek-ai/dsh web --port 8080    # 换端口
 ```
 
-`--port` is a web app option and must come after the launcher options. If you put it first, the launcher treats it as its own option and reports an unknown argument.
+Two steps remain after the service starts: enter the DeepSeek Open Platform API Key under "Model" in settings, which takes effect on save without a restart; then add the project directory from which `dsh` was started to the workspace and select it—before selecting, the session input box is grayed out. It also connects to other providers and custom OpenAI-compatible endpoints.
 
-After the server is up, there are still two steps.
-
-In Settings, under “Model”, enter your DeepSeek Open Platform API key; it takes effect on save, no restart needed. Then add the project directory from which you started `dsh` as a workspace and select it. Until you do, the session input box is grayed out.
-
-It also supports other providers and custom OpenAI-compatible endpoints.
-
-## A plugin is just an apply function
-
-The minimal plugin from the official docs has no other conventions:
+## A Plugin Is Just an apply Function
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis'
@@ -100,69 +66,55 @@ export function apply(ctx: Context) {
 }
 ```
 
-`apply(ctx)` is the lifecycle entry point, and all capabilities are registered through `ctx`.
+`apply(ctx)` is the lifecycle entry point. The official minimal plugin has no other conventions and only exports the two symbols `name` and `apply`. All capabilities are registered from `ctx`, and anything registered follows the plugin: tools, event listeners, and timers are automatically cleaned up on unload, so you do not need to write `removeListener` by hand. For external resources such as network connections, hand over a disposer with `ctx.effect()`.
 
-Everything you register is tied to the plugin.
+Underneath is the Cordis plugin framework, and the author wrote a paper explaining its design. In practice, only one point matters: there is no privileged kernel. All capability registrations are revocable side effects and are cleaned up together when the plugin unloads; that is why replacing an implementation does not require a fork.
 
-Tools, event listeners, and timers are cleaned up automatically on unload, so you don't need to write `removeListener` by hand. For external resources such as network connections, hand over a disposer with `ctx.effect()`.
+Distinguish the four commonly used locations: tools are registered on `ctx.tools`; session history is an append-only event log in `ctx.sessions`; the sandbox and permissions are on `ctx.sandbox`; and the main loop is on `ctx.agentLoop`. The fact that the main loop can be replaced is what separates it from most harnesses: in other frameworks the loop is fixed and extensions can only hang outside the loop; here the loop itself is an implementation in the `agent-loop` package, so replacing it means replacing the entire execution semantics.
 
-Remember these four common locations.
+When a plugin fails to load, the error often only says that some plugin did not start; the real cause is in `$DSH_HOME/logs/startup-<时间戳>.log`, which lists the failed plugins and the original stack trace.
 
-Tools live on `ctx.tools`; session history lives on `ctx.sessions`, which is an append-only event log; the sandbox and permissions live on `ctx.sandbox`; and the main loop lives on `ctx.agentLoop`.
+## Four Configuration Layers: Replacement by Line
 
-The fact that the main loop can be swapped out is what distinguishes it from most harnesses.
+`$DSH_HOME` defaults to `~/.dsh`. Each profile is a directory under `$DSH_HOME/profiles/<name>` containing only two things: `package.json` records plugin dependencies and the effective order of `dsh.profile.bundles`, while `cordis.patch.yml` is the patch layer. The final configuration stacks in the following order, with each later layer replacing the earlier ones by whole value per line and without deep merging:
 
-In other frameworks, the loop is fixed and extensions can only hook around it. Here the loop itself is an implementation from the `agent-loop` package; replacing it means replacing the execution semantics.
+- The patch of each bundle in `dsh.profile.bundles`
+- The profile's own `cordis.patch.yml`
+- The home-level `$DSH_HOME/cordis.patch.yml`, shared by all profiles
+- Each `--patch <file>` on the command line
 
-## Configuration stacks in layers
+<Diagram name="dsh-layers" caption="Four-layer stacking order: each later layer replaces the previous one by whole value per line, with no deep merge" />
 
-`$DSH_HOME` defaults to `~/.dsh`.
-
-Each profile is a directory under `$DSH_HOME/profiles/<name>` containing only two things.
-
-`package.json` records plugin dependencies and the effective order of `dsh.profile.bundles`, while `cordis.patch.yml` is your patch layer.
-
-The final configuration is stacked in this order; later layers replace earlier ones line by line with whole values, with no deep merge:
-
-1. The patch from each bundle in `dsh.profile.bundles`
-2. The profile's own `cordis.patch.yml`
-3. The home-level `$DSH_HOME/cordis.patch.yml`, shared by all profiles
-4. Each `--patch <file>` on the command line
-
-<Diagram name="dsh-layers" caption="Four-layer stacking order: each later layer replaces the previous one line by line with whole values, with no deep merge" />
-
-If a config change doesn't take effect, first look at the resulting stacked tree:
+The easiest pitfall with this line-by-line whole-value replacement is changing only one config item and losing the other items in the same block: the patch replaces the entire `config` line, so that line must be written in full. Configuration files are also hot-reloaded only when `dsh-hmr` is enabled; otherwise you must restart after changes. If restarting does not help, use `--dump-config` to inspect the resulting merged tree:
 
 ```bash
 dsh --profile web --dump-config                   # 含自己所有补丁层
 dsh --profile web --dump-default-config           # 只含内置 bundle 层
 ```
 
-The output marks which file each line came from and which overlay changed it. Patch targets that didn't match are printed to stderr.
+The output marks which file each line comes from and which overlay modified it; patch targets that did not match are written to stderr. `--dump-default-config`, by contrast, outputs only the built-in bundle layer.
 
-One more thing that's easy to forget: config files are hot-reloaded only when `dsh-hmr` is enabled; otherwise you have to restart after changing them.
+## Four Ways to Run: Web, headless, SDK, ACP
 
-## Four ways to run it
+The same core exposes four entry points by integration mode, differing in output form and whether the process stays resident. In the four tabs, the first two are common forms for local and CI use, while the latter two are for programs or editors.
 
 <StepTabs :labels="['Web UI', 'headless', 'SDK', 'ACP']">
 
 <template #step0>
 
-The most intuitive one: `dsh web` starts the server, and tool calls and results unfold step by step in the UI.
+The most intuitive form: `dsh web` starts the service, and tool calls and results expand step by step in the UI.
 
 </template>
 
 <template #step1>
 
-For scripts and CI: `dsh --profile headless "跑测试"`.
-
-It prints only the final answer to stdout; reasoning deltas go to stderr. Exit code `0` means completion and non-zero means failure, and it doesn't bind a port.
+For scripts and CI: `dsh --profile headless "run tests"`. Only the final answer is printed to stdout, reasoning deltas go to stderr, exit code `0` means completion and non-zero means failure, and no port is opened.
 
 </template>
 
 <template #step2>
 
-Embed it in your own program: `dsh --profile sdk`, JSON-RPC over stdio.
+Embed it in your own program: `dsh --profile sdk`. It communicates with the host via JSON-RPC over stdio.
 
 </template>
 
@@ -174,13 +126,9 @@ Editors and other automation clients generally connect via `--profile acp`.
 
 </StepTabs>
 
-## Adding your own tool
+## Adding Tools: ToolDefinition and inject
 
-A tool's type is `ToolDefinition`.
-
-`name`, `description`, and `parameters` are shown to the model; `output` declares the output JSON Schema; and `execute` does the work.
-
-When assembling requests, the registry takes values by whitelist. Host fields such as `output`, `execute`, and `timeoutMs` won't enter the request, so that's safe.
+A tool's type is `ToolDefinition`: `name`, `description`, and `parameters` are shown to the model; `output` declares the JSON Schema for the output; and `execute` does the work. When the registry assembles a request, it selects fields by whitelist, so host fields such as `output`, `execute`, and `timeoutMs` will not enter the request—you can rest assured about that.
 
 ```ts
 export const inject = ['tools']
@@ -210,35 +158,19 @@ export function apply(ctx: Context) {
 }
 ```
 
-`inject: ['tools']` declares the dependency. Cordis waits until the `tools` service is ready before running `apply`, so you don't need to check for null yourself.
+`inject: ['tools']` declares the dependency; Cordis waits for the `tools` service to be ready before executing `apply`, so no manual null checks are needed. Tools are registered on `ctx.tools`, and dependency declarations use the same Cordis service injection.
 
-## There are only three permission levels
+## Three Permission Tiers: Sandboxing Doesn't Guarantee Isolation
 
-Subprocess execution is governed by a file-effect policy: `read-only` allows reading only, `workspace-write` allows writing only within the session workspace, and `danger-full-access` imposes no file restrictions.
+Subprocess execution is governed by a file-effect policy: `read-only` allows reads only, `workspace-write` restricts writes to the session workspace, and `danger-full-access` imposes no file restrictions. A single call rejected by the policy can be retried once with elevated permissions after user approval, and that approval applies only to that call.
 
-A single call rejected by the policy can go through a one-time privileged retry approved by the user. The approval applies only to that call.
-
-The official security note is blunt: sandboxes, approvals, and permission controls reduce risk, but they don't guarantee isolation and can't prevent damage.
-
-It's recommended to run it in a disposable VM or container and grant only the minimum permissions required.
-
-## A few places where people get stuck
-
-Node version mismatch is number one: the `>=24.9.0` requirement mentioned above. If the session input box is gray, you haven't selected a workspace.
-
-If config changes have no effect, it's most likely because HMR isn't enabled; restart first. If it's still wrong, use `--dump-config` to inspect the stacked result.
-
-If you change only one config item and other items in the same block disappear, that's because the patch replaces the entire `config` line by line with whole values; you need to write out the whole line.
-
-If startup fails and only says a plugin didn't start, check `$DSH_HOME/logs/startup-<时间戳>.log`, which lists the failed plugins and the original stack traces.
-
-If `--port` reports an unknown argument, it's in the wrong position; write it as `dsh --profile web --port 8080`.
+The official security documentation puts it bluntly: sandboxing, approvals, and permission controls reduce risk, but they don't guarantee isolation and won't prevent harm. It recommends running in a disposable VM or container and granting only the minimum permissions required.
 
 ## Related Reading
 
-- [AI Agent Skills Primer: From Concept to Runnable Skill Packages](/en/ai/agentSkills): dsh skills are also plugins, so understanding the `SKILL.md` loading mechanism first makes it easier to get started
-- [Hermes Agent: A Self-Hostable Open-Source AI Agent](/en/ai/hermesAgent): Another self-hosted harness, with a persistent gateway where skills accumulate through tasks
-- [OpenClaw Open-Source AI Assistant Deployment Guide](/en/ai/openclaw): A deployment model for connecting agents to messaging platforms
+- [Agent Skills: The Gap in a SKILL.md](/en/ai/agentSkills): skills in dsh are likewise plugins; understanding the `SKILL.md` loading mechanism first will make it easier to get started
+- [Hermes: A Single-Process Agent](/en/ai/hermesAgent): another self-hosted harness, with a persistent gateway, where skills are distilled from tasks
+- [OpenClaw: Messages, Memory & Permissions](/en/ai/openclaw): a deployment model that connects the agent to a messaging platform
 
 ## References
 

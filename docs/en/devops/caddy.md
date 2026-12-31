@@ -1,9 +1,9 @@
 ---
 isTimeLine: true
-title: "Getting Started with Caddy: Automatic HTTPS and Reverse Proxy"
-description: Installing Caddy v2, basic Caddyfile syntax, and reverse proxy configuration. Focuses on the trigger conditions for automatic HTTPS, why the tls directive is unnecessary, why rate_limit fails at startup, and the correct use of validate/reload.
+title: "Caddy Goes Live: Certificates, Reverse Proxy, and Troubleshooting"
+description: Starting from two real-world cases—automatic certificate issuance once a domain is configured, and rate_limit reporting an unrecognized directive—this post covers the prerequisites and failure causes of automatic HTTPS, reverse proxy and load balancing configuration, missing directives caused by plugins needing to be compiled into the binary, directive ordering and common middleware, and operational usage of validate/reload and the admin API.
 date: 2024-05-15
-updated: 2026-12-30
+updated: 2026-12-31
 tags:
 - Web server
 - Caddy
@@ -17,25 +17,19 @@ head:
 - - meta
   - name: keywords
     content: Caddy,Caddyfile,Automatic HTTPS,Reverse proxy,caddy validate,caddy reload,encode gzip
-translatedFrom: d84261591fcf8e76
+translatedFrom: 38ad4e5dad39f62d
 ---
-# Getting Started with Caddy: Automatic HTTPS and Reverse Proxy
+# Caddy Goes Live: Certificates, Reverse Proxy, and Troubleshooting
 
-Caddy automatically obtains and renews certificates by default; once the domain is configured, it just works. The prerequisites are that ports 80/443 are reachable from the public internet and that the required modules are actually compiled into the binary—these two factors determine whether following a tutorial will go smoothly or get you stuck.
+Once a domain is added to the Caddyfile and ports 80/443 are open, Caddy automatically obtains and renews certificates; but writing `rate_limit` in the same configuration produces `Error: adapting config using caddyfile: unrecognized directive: rate_limit`.
 
-## How Caddy Differs from Other Web Servers
+## HTTPS by Default: Plugins, However, Must Be Compiled In
 
-Caddy is written in Go, and its biggest difference from Nginx/Apache is its **default behavior**.
+Caddy is written in Go. Its biggest difference from Nginx and Apache is its default behavior: once a domain is configured, it automatically obtains and renews certificates without any extra TLS directives; the configuration file is the Caddyfile (a native JSON format is also available), and a few dozen lines can express common requirements. A single binary means plugins are selected at compile time, which differs from Nginx's modular approach and leads to "the directive exists but is unavailable" issues; the trade-off is that plugins must be custom-compiled, and `xcaddy build` is a common operation.
 
-- Once a domain is configured, certificates are obtained and renewed automatically, with no extra TLS directives required
-- The config file is a Caddyfile (a native JSON format also exists), and a few dozen lines cover common needs
-- A single binary with plugins selected at compile time (this differs from Nginx's modular approach and leads to the "directive exists but isn't available" problem—see "Check Which Directives the Current Binary Supports")
+## rate_limit Error: Check the Module First, Then the Syntax
 
-The trade-off: plugins must be custom-compiled, so `xcaddy build` is a common operation.
-
-## Installation
-
-On Debian/Ubuntu, installing from the official repository is recommended.
+On Debian/Ubuntu, installing from the official repository is recommended: configure the keyring and sources list, then install the package. The full commands are:
 
 ```bash
 sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
@@ -45,13 +39,13 @@ sudo apt update
 sudo apt install caddy
 ```
 
-On macOS, install with `brew`.
+On macOS, install with `brew`; the result is likewise a single binary:
 
 ```bash
 brew install caddy
 ```
 
-When you need extra plugins, build from source.
+When extra plugins are needed, build from source. `go install` and `xcaddy build` are two common paths:
 
 ```bash
 go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
@@ -59,9 +53,17 @@ go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
 xcaddy build --with github.com/caddyserver/ratelimit
 ```
 
-Note that the old `go get` approach has not been used for installing executables since Go 1.17. `go install ...@version` is the current way to install.
+Note that the old `go get` form has not been used to install executables since Go 1.17; `go install ...@version` is now the installation method. Writing `rate_limit` directly in the configuration produces an error:
 
-## Minimal Caddyfile Example
+```
+Error: adapting config using caddyfile: unrecognized directive: rate_limit
+```
+
+It comes from the third-party plugin `github.com/mholt/caddy-ratelimit`, and must be compiled in again with `xcaddy build --with github.com/mholt/caddy-ratelimit` before it can be used. This is the most common reason for "works in the tutorial, errors on my machine." Caddy's directive set depends on which modules were selected at compile time. `caddy list-modules` lists what the current binary actually contains; when troubleshooting an "unrecognized directive," first confirm the module exists, then suspect the syntax.
+
+## Minimal Caddyfile: Domain and File Serving
+
+A minimal static site configuration does only three things: match the domain, set the root directory, and enable static file serving. The corresponding Caddyfile is:
 
 ```caddyfile
 example.com {
@@ -70,27 +72,19 @@ example.com {
 }
 ```
 
-Three things: match the domain, set the root directory, and enable static file serving.
+Here `*` means "match all requests"; it is a path matcher, not a wildcard domain. This combination is the complete configuration for a static site or blog: certificates are fully automatic, `root` points to the site directory, and `file_server` serves the files.
 
-Here `*` means "match all requests"—it's a path matcher, not a wildcard domain.
+## Stuck at obtaining certificate: 80/443 and DNS
 
-## Automatic HTTPS: When Does It Trigger?
-
-You don't need to write a `tls` directive. As long as a domain name appears in the Caddyfile (and ports 80/443 are reachable from the public internet), Caddy will automatically obtain and renew certificates.
-
-1. Request a certificate from Let's Encrypt or ZeroSSL (ACME)
-2. Automatically complete the HTTP-01 or TLS-ALPN-01 challenge
-3. Automatically renew before expiry
-
-Most automatic HTTPS failures come from these situations.
+No `tls` directive is needed. As long as the Caddyfile contains a domain and ports 80/443 are publicly reachable, Caddy automatically obtains and renews certificates: it requests a certificate from Let's Encrypt or ZeroSSL (ACME), automatically completes HTTP-01 or TLS-ALPN-01 validation, and renews before expiry. When multiple site blocks are in the same Caddyfile, certificates are requested independently.
 
 | Symptom | Cause |
 |---|---|
-| Stuck on `obtaining certificate` forever | Ports 80/443 are blocked by a firewall or cloud security group |
-| Certificate issued but the browser reports a certificate error | DNS doesn't point to this machine, or there's a misconfigured CDN origin pull in between |
-| Internal domain issuance fails | Internal domains can't complete ACME validation; you need a DNS-01 challenge or a self-signed certificate |
+| Stuck at `obtaining certificate` | Ports 80/443 are blocked by a firewall or cloud security group |
+| Certificate was issued but the browser reports a certificate error | DNS does not point to this machine, or an intermediate CDN origin configuration is wrong |
+| Certificate request fails for an internal domain | Internal domains cannot complete ACME validation; a DNS-01 challenge or self-signed certificate is required |
 
-You only need `tls` for custom certificates (internal networks, existing certificates).
+The `tls` directive is only needed for custom certificates (internal networks or existing certificates). Example:
 
 ```caddyfile
 internal.example.com {
@@ -100,7 +94,7 @@ internal.example.com {
 }
 ```
 
-If you want Caddy to self-sign for local/internal use, that's possible too.
+For local or internal use, Caddy can also issue self-signed certificates. Put `local_certs` in the global block:
 
 ```caddyfile
 {
@@ -108,7 +102,9 @@ If you want Caddy to self-sign for local/internal use, that's possible too.
 }
 ```
 
-## Reverse Proxy
+## Reverse Proxy: One-Line Forwarding and Multiple Backends
+
+To expose an internal service (dashboard, API, database admin UI) under a domain, a single `reverse_proxy` line can replace a separate Nginx instance. The minimal configuration is:
 
 ```caddyfile
 example.com {
@@ -116,7 +112,7 @@ example.com {
 }
 ```
 
-Multiple backends and load balancing policies can be configured like this.
+With multiple backends and a load-balancing policy, configure it like this. `lb_policy` can be `least_conn`, `ip_hash`, `random`, or `first`, while `health_uri` and `health_interval` perform health checks:
 
 ```caddyfile
 example.com {
@@ -128,15 +124,11 @@ example.com {
 }
 ```
 
-A few practical notes on reverse proxying:
+The reverse proxy passes through `X-Forwarded-For` and `X-Forwarded-Proto` by default, so the backend gets the real IP without extra configuration; WebSocket is also supported automatically, with no need to handle the `Upgrade` header. When the upstream uses HTTPS, use `reverse_proxy https://backend:8443`; for self-signed certificates, add `transport http { tls_insecure_skip_verify }`, for test environments only.
 
-- `X-Forwarded-For` and `X-Forwarded-Proto` are passed through automatically, so the backend gets the real IP without extra configuration
-- WebSocket is supported automatically, with no need to handle the `Upgrade` header
-- When the upstream is HTTPS, use `reverse_proxy https://backend:8443`; for self-signed certificates, add `transport http { tls_insecure_skip_verify }` (test environments only)
+## Directive Order and Common Middleware
 
-## Routing and Middleware
-
-Caddy's directives execute in a fixed order (there's a built-in order, e.g. `encode` → `reverse_proxy`); use `route` when you need to force a custom order.
+Caddy executes directives in a fixed order; relationships such as `encode` → `reverse_proxy` have built-in ordering, and the order in which you write them in the configuration does not determine which runs first. To enforce a custom order, use `route` and wrap matchers and handlers in a block:
 
 ```caddyfile
 example.com {
@@ -150,9 +142,7 @@ example.com {
 }
 ```
 
-### Compression
-
-In v2, the `gzip` directive has been superseded by `encode`.
+The `gzip` directive has been replaced by `encode` in v2; writing `encode zstd gzip` enables both compression algorithms. The complete configuration is:
 
 ```caddyfile
 example.com {
@@ -162,7 +152,7 @@ example.com {
 }
 ```
 
-### Common Middleware
+Common middleware can be stacked in the same site block: security response headers, access logs, and serving precompressed static files first. The configuration below enables all three at once:
 
 ```caddyfile
 example.com {
@@ -190,68 +180,47 @@ example.com {
 }
 ```
 
-### `rate_limit` Is Not a Built-in Directive
+## After Editing the Configuration: validate, Then reload
 
-Writing `rate_limit` directly will produce an error.
-
-```
-Error: adapting config using caddyfile: unrecognized directive: rate_limit
-```
-
-It comes from the third-party plugin `github.com/mholt/caddy-ratelimit`, and you must rebuild with `xcaddy build --with github.com/mholt/caddy-ratelimit` to use it. This is the most common cause of "the tutorial works, but my machine throws an error." Caddy's directive set depends on which modules were selected at compile time, and `caddy list-modules` lists what the current binary actually contains.
-
-## Operational Tips
-
-### Validate Before Reloading
+After changing the configuration, a direct `restart` interrupts connections; `reload` is the zero-downtime approach, and `validate` can catch syntax errors before reloading so the service does not fail to start. The two commands are used as follows:
 
 ```bash
 caddy validate --config /etc/caddy/Caddyfile   # 只校验，不生效
 sudo systemctl reload caddy                    # 平滑重载，不断连接
 ```
 
-Running `restart` directly after changing the config drops connections; `reload` is the zero-downtime approach. `validate` catches syntax errors before the reload, so the service doesn't fail to start.
-
-### Formatting
+The Caddyfile has a canonical format; running `caddy fmt` after editing aligns indentation and braces. Add `--overwrite` to write the result directly back to the file:
 
 ```bash
 caddy fmt --overwrite /etc/caddy/Caddyfile
 ```
 
-### Check Which Directives the Current Binary Supports
+When troubleshooting an "unrecognized directive," first confirm the module exists, then suspect the syntax. The modules supported by the current binary can be filtered with `caddy list-modules`:
 
 ```bash
 caddy list-modules | grep -i ratelimit
 ```
 
-When troubleshooting an "unrecognized directive" error, first confirm the module exists before suspecting the syntax.
-
-### Admin API
-
-Caddy exposes a config API at `localhost:2019`; `caddy reload` actually POSTs the config to it.
+Caddy exposes a configuration API at `localhost:2019`; `caddy reload` actually POSTs the configuration to it, and in containerized deployments this path is also the entry point for dynamic configuration. The current active configuration and Prometheus metrics are viewed through two separate endpoints:
 
 ```bash
 curl localhost:2019/config/          # 查看当前生效配置
 curl localhost:2019/metrics          # Prometheus 指标
 ```
 
-This endpoint is also the entry point for dynamic configuration in containerized deployments.
+## Local Preview: file-server and reverse-proxy
 
-## Typical Use Cases
-
-- Static sites / blogs: `root` + `file_server`, with fully automatic certificates
-- Reverse proxy: expose internal services (panels, APIs, database admin UIs) under a domain, avoiding a separate Nginx
-- Local development: spin up a server with one line, `caddy file-server --browse`, or `caddy reverse-proxy --from :80 --to :3000`
-- Multiple sites coexisting: write multiple site blocks in one Caddyfile, with certificates requested independently for each
+Local development does not require a configuration file. `caddy file-server --browse` starts a static server with directory browsing in one line, and `caddy reverse-proxy --from :80 --to :3000` reverse-proxies to a local port in one line.
 
 ## Related Reading
 
-- [Docker in Production](/en/devops/docker): start services with compose and hand them to Caddy for reverse proxying
-- [Kubernetes Getting Started Guide](/en/devops/k8s): ingress and certificates in multi-replica deployments
-- [Getting Started with Full-Stack Next.js Applications](/en/frontend/nextjs): production deployment for frontend services
+- [Docker in Production: Images, Data, and Troubleshooting](/en/devops/docker): start services with compose, then hand them to Caddy for reverse proxying
+- [K8s Takes Over Containers: Objects, Networking, and Troubleshooting](/en/devops/k8s): ingress and certificates for multi-replica deployments
+- [Next.js 16: Routing, Caching, and Boundaries](/en/frontend/nextjs): production deployment approaches for frontend services
 
 ## References
 
 - [Caddy Official Documentation](https://caddyserver.com/docs/)
 - [Caddyfile Directive Reference](https://caddyserver.com/docs/caddyfile/directives)
-- [Automatic HTTPS Documentation](https://caddyserver.com/docs/automatic-https)
+- [Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 - [caddy-ratelimit Plugin](https://github.com/mholt/caddy-ratelimit)

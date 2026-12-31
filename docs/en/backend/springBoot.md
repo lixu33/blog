@@ -1,10 +1,10 @@
 ---
 isTimeLine: true
 sticky: 2
-title: Spring Boot Auto-Configuration and Startup Process
-description: Registration and filtering mechanisms of auto-configuration, the evaluation order of conditional annotations, key extension points in the startup process, and troubleshooting common cases where auto-configuration fails to take effect after changing the auto-configuration registration file from Spring Boot 2.x to 3.x.
+title: Boot 3 Auto-Configuration Silent Failure
+description: "After upgrading to Spring Boot 3.x, a custom starter's auto-configuration silently fails to take effect: the registration change from spring.factories to AutoConfiguration.imports, the load ordering and conditional annotations determined by DeferredImportSelector, startup extension points, and --debug troubleshooting."
 date: 2023-07-15
-updated: 2026-12-30
+updated: 2026-12-31
 tags:
 - Spring Boot
 - Java
@@ -16,63 +16,29 @@ categories:
 head:
 - - meta
   - name: keywords
-    content: Spring Boot,Auto Configuration,Conditional Annotations,Startup process,AutoConfiguration.imports,Spring Boot 3
-translatedFrom: 9ff65612e57f4c57
+    content: Spring Boot,Auto-configuration,Conditional Annotation,Startup Process,AutoConfiguration.imports,Spring Boot 3
+translatedFrom: 6fef0ffb718c7247
 ---
-# Spring Boot Auto-Configuration and Startup Process
+# Boot 3 Auto-Configuration Silent Failure
 
-After upgrading to Spring Boot 3.x, the auto-configuration of my custom starter silently stopped working.
+After upgrading to Spring Boot 3.x, a custom starter's auto-configuration silently stops working: the application starts normally and the logs show no errors, but the corresponding bean is missing when injection is attempted. The problem lies in one of three places: the registration file, the loading order, or the condition checks. You can only trace it back through these three areas one by one.
 
-The application starts normally, with no errors in the logs, and only during injection do I discover that the corresponding Bean does not exist.
+## Silent failure: the registration file moved
 
-The problem lies in one of the links: the registration file, loading order, or condition evaluation. You can only trace it back through the startup logs.
-
-## Use --debug Negative matches to Locate the Problem
-
-When troubleshooting, I first add `--debug` to the startup command.
-
-The log prints `Positive matches` and `Negative matches`.
-
-The former are auto-configurations that took effect, while the latter are those that did not, each with the specific reason for not matching.
-
-If auto-configuration is loaded but the Bean does not exist, the condition usually is not met; check the reason in `Negative matches`.
-
-If auto-configuration is not loaded at all, that is another matter: even the name is absent from `Negative matches`, so you need to check the registration file.
-
-## Registration File Moved from spring.factories to imports
-
-In 2.x, candidate auto-configurations are written in `META-INF/spring.factories`.
-
-In 3.x, the location has changed, and they are written in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
-
-This file contains one class name per line.
+In Spring Boot 2.x, candidate auto-configuration classes are listed in `META-INF/spring.factories` under the key `org.springframework.boot.autoconfigure.EnableAutoConfiguration`; 3.x moved this list to `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`, with one class name per line.
 
 | Version | Registration file |
 |---|---|
 | Spring Boot 2.x | `META-INF/spring.factories`, with the key `org.springframework.boot.autoconfigure.EnableAutoConfiguration` |
 | Spring Boot 3.x | `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`, one class name per line |
 
-In a 3.x project, continuing to use the 2.x `spring.factories` approach makes auto-configuration **silently not take effect**.
+If a 3.x project keeps using the 2.x `spring.factories` approach, auto-configuration silently fails: there is no error, only a missing bean. This is the most common problem when upgrading or building a custom starter. `spring.factories` itself is not deprecated; extension points such as `ApplicationListener` and `EnvironmentPostProcessor` are still registered there. Only the location of auto-configuration classes has changed.
 
-There is no error, just a missing Bean; this is the most common issue during upgrades or when building a custom starter.
+The auto-configuration class in a custom starter must be annotated with `@AutoConfiguration`, not just `@Configuration`; to exclude a single auto-configuration, you can use `@SpringBootApplication(exclude = DataSourceAutoConfiguration.class)`, and the `spring.autoconfigure.exclude` property can achieve the same result.
 
-`spring.factories` itself is not deprecated.
+## Why auto-configuration is processed last
 
-Extension points such as `ApplicationListener` and `EnvironmentPostProcessor` are still registered with it.
-
-Only the location of auto-configuration classes has changed.
-
-Classes in a custom starter must be annotated with `@AutoConfiguration`, not only `@Configuration`.
-
-To exclude a single auto-configuration, you can write `@SpringBootApplication(exclude = DataSourceAutoConfiguration.class)`.
-
-The configuration property `spring.autoconfigure.exclude` can do the same thing.
-
-## Why Auto-Configuration Is Registered Last
-
-`@SpringBootApplication` is a combination of three annotations, among which `@EnableAutoConfiguration` triggers the import of auto-configuration.
-
-It also supports attributes such as `scanBasePackages` and `exclude` to override the default behavior.
+`@SpringBootApplication` is a combination of three annotations, of which `@EnableAutoConfiguration` triggers auto-configuration import and also supports overriding the default behavior with attributes such as `scanBasePackages` and `exclude`.
 
 ```java
 @SpringBootConfiguration
@@ -98,31 +64,9 @@ public @interface EnableAutoConfiguration {
 }
 ```
 
-`AutoConfigurationImportSelector` implements `DeferredImportSelector`.
+`AutoConfigurationImportSelector` implements `DeferredImportSelector`, so it is deferred until the very end. As a result, auto-configuration classes are always registered after the user's own configuration classes, and user-declared `@Bean` methods enter the container first. When evaluating `@ConditionalOnMissingBean` in auto-configuration, the bean is skipped if it already exists. “Why did my bean override the auto-configuration?” and “Why didn't the auto-configuration take effect?” are two sides of the same mechanism.
 
-It is deferred until the very end.
-
-Therefore, auto-configuration classes are always registered after the user's own configuration classes.
-
-User-declared `@Bean` definitions enter the container first.
-
-When `@ConditionalOnMissingBean` in auto-configuration is evaluated and finds one already exists, it skips.
-
-"Why did my Bean override the auto-configuration" and "Why did the auto-configuration not take effect" are two sides of the same mechanism.
-
-These condition annotations all belong to the `@Conditional` family; four are commonly used.
-
-`@ConditionalOnClass` checks whether the specified class exists on the classpath.
-
-`@ConditionalOnMissingBean` checks whether a Bean of the same type exists in the container.
-
-`@ConditionalOnProperty` checks whether the configuration property matches.
-
-`@ConditionalOnWebApplication` only takes effect in a Web application.
-
-Taking the data source as an example, annotate the class with `@ConditionalOnClass(DataSource.class)`.
-
-Annotate the method with `@ConditionalOnMissingBean`:
+Conditional annotations come from the `@Conditional` family: `@ConditionalOnClass` checks the classpath, `@ConditionalOnMissingBean` checks for a bean of the same type in the container, `@ConditionalOnProperty` checks configuration, and `@ConditionalOnWebApplication` applies only to web applications. Annotate the data source class with `@ConditionalOnClass(DataSource.class)` and the method with `@ConditionalOnMissingBean`.
 
 ```java
 @AutoConfiguration
@@ -137,11 +81,7 @@ public class DataSourceAutoConfiguration {
 }
 ```
 
-The evaluation of `@ConditionalOnMissingBean` depends on the currently registered Bean definitions.
-
-The order among auto-configuration classes directly affects the result.
-
-Use these three annotations to control the order:
+The evaluation of `@ConditionalOnMissingBean` depends on the bean definitions currently registered, so the ordering between auto-configuration classes directly affects the result. Use these three annotations to control the order.
 
 ```java
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
@@ -149,25 +89,13 @@ Use these three annotations to control the order:
 @AutoConfigureOrder(Ordered.HIGHEST_PRECEDENCE)  // 数值越小越早
 ```
 
-If two auto-configuration classes both declare a Bean of the same type and neither adds `@ConditionalOnMissingBean`, the result depends on the order.
+If two auto-configuration classes both declare beans of the same type and neither has `@ConditionalOnMissingBean`, the result depends on their order; an incorrect order may cause a startup error, or the behavior may drift across versions.
 
-An incorrect order may cause a startup error, or the behavior may drift across versions.
+On the user configuration class side, `@Configuration(proxyBeanMethods = true)` is the default. Spring generates a CGLIB subclass, so the same `@Bean` method returns the same instance when called multiple times. When set to `false`, no proxy is generated, and direct calls between methods will actually execute the method body multiple times. This is a common reason for “I wrote `@Bean`, but a new instance is created every time”; the difference between `@Configuration` and `@Component` is precisely this proxy layer, which the latter does not have.
 
-On the user configuration class side, `@Configuration(proxyBeanMethods = true)` is the default.
+## What can be hooked into the startup flow
 
-It generates a subclass using CGLIB.
-
-When the same `@Bean` method is called multiple times, the same instance is returned.
-
-When set to `false`, no proxy is generated, and direct calls between methods really do execute the method body multiple times.
-
-This is a common cause of "I clearly wrote `@Bean`, yet it creates a new one every time."
-
-The difference between `@Configuration` and `@Component` lies in this proxy layer; the latter does not have it.
-
-## Where Extension Points Can Hook into the Startup Flow
-
-The main flow of `SpringApplication.run()` in Spring Boot 3.x is as follows:
+The main flow of `SpringApplication.run()` in Spring Boot 3.x looks like this. From the Environment to refresh, several extension points fall within these steps.
 
 ```java
 public ConfigurableApplicationContext run(String... args) {
@@ -186,33 +114,13 @@ public ConfigurableApplicationContext run(String... args) {
 }
 ```
 
-During the Environment preparation stage, `EnvironmentPostProcessor` can be used to dynamically inject configuration.
+During Environment preparation, `EnvironmentPostProcessor` can be used to inject configuration dynamically; encrypted configuration and configuration centers hook in here. The priority of configuration itself, from lowest to highest, is `application.yml`, profile-specific files, environment variables, and command-line arguments. The Banner printed at startup can also be changed by placing custom content in `resources/banner.txt`.
 
-Encrypted configuration and configuration centers hook in here.
+`refresh()` is when singleton beans are actually created. `@PostConstruct`, `InitializingBean`, and `ContextRefreshedEvent` all occur after or during this phase.
 
-The priority of configuration itself, from low to high, is `application.yml`, profile-specific files, environment variables, and command-line arguments.
+`ApplicationRunner` and `CommandLineRunner` are ordered together by `@Order`; one type is not run completely before the other. Starting with Spring Boot 2.6, circular references are disabled by default, and older projects fail to start with `BeanCurrentlyInCreationException`. When you encounter this error, look for the dependency cycle first instead of rushing to disable the default check; `spring.main.allow-circular-references=true` only stops the bleeding, and the cycle is still there.
 
-The Banner printed at startup can also be changed by placing custom content in `resources/banner.txt`.
-
-`refresh()` is when singleton Beans are actually created.
-
-`@PostConstruct`, `InitializingBean`, and `ContextRefreshedEvent` all occur after or during this.
-
-`ApplicationRunner` and `CommandLineRunner` are executed in a mixed order sorted by `@Order`.
-
-It does not run one category to completion before running the other.
-
-Since 2.6, circular references are prohibited by default.
-
-Older projects will report `BeanCurrentlyInCreationException` at startup.
-
-`spring.main.allow-circular-references=true` only stops the bleeding; the cycle remains.
-
-## If Startup Is Slow, Check the startup Endpoint First
-
-After adding `spring-boot-starter-actuator`, access `/actuator/startup`.
-
-It gives the duration of each startup step.
+When startup is slow, add `spring-boot-starter-actuator` and access `/actuator/startup`; it reports the time spent on each startup step. This saves you from scattering `System.nanoTime()` calls throughout the code.
 
 ```yaml
 management:
@@ -225,25 +133,21 @@ management:
         include: startup
 ```
 
-This is more convenient than scattering `System.nanoTime()` throughout the code.
+## Not loaded or not effective
 
-## Three Phenomena That Trip People Up
+When troubleshooting, add `--debug` to the startup command, and the logs will print `Positive matches` and `Negative matches`. The former are auto-configurations that took effect, while the latter are those that did not, each with the specific reason for the mismatch.
 
-If auto-configuration is not loaded at all, go back and check whether `spring.factories` in the 3.x project has not yet been migrated.
+If auto-configuration was loaded but the bean does not exist, a condition is usually not satisfied; check the reason in `Negative matches`. If the auto-configuration was not loaded at all, its name will not even appear in `Negative matches`, so check whether the registration file in the 3.x project has been switched to `AutoConfiguration.imports`. If the bean you intended to override was not overridden successfully, a common reason is that different method names caused two instances to coexist, or that the auto-configuration class lacks `@ConditionalOnMissingBean`.
 
-If the Bean you want to override is not successfully overridden, a common cause is different method names, leaving two instances coexisting; alternatively, the auto-configuration class may lack `@ConditionalOnMissingBean`.
+## Related reading
 
-When startup reports a circular dependency, find the dependency cycle first; do not rush to disable the check that has been enabled by default since 2.6.
-
-## Related Reading
-
-- [Spring Container, AOP, and Declarative Transaction Implementation](/en/backend/spring): Containers, AOP, and Bean lifecycle
-- [Docker in Production](/en/devops/docker): Building and running application images
-- [Kafka Storage and Replication Mechanisms](/en/backend/kafka): Message-driven services and configuration
-- [AES vs. RSA: How to Choose Between Symmetric and Asymmetric Encryption](/en/security/aes): How to handle keys and sensitive fields in configuration
+- [Spring Annotation Failure: Container and Proxy Chain](/en/backend/spring): containers, AOP, and the bean lifecycle
+- [Docker in Production: Images, Data, and Troubleshooting](/en/devops/docker): building and running application images
+- [acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): message-driven services and configuration
+- [Don't use ECB with AES; RSA for key wrapping only](/en/security/aes): how to handle keys and sensitive fields in configuration
 
 ## References
 
-- [Spring Boot Auto-configuration Official Documentation](https://docs.spring.io/spring-boot/reference/using/auto-configuration.html)
+- [Spring Boot auto-configuration official documentation](https://docs.spring.io/spring-boot/reference/using/auto-configuration.html)
 - [Spring Boot 3.0 Migration Guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide)
 - [Spring Framework: Container Extension Points](https://docs.spring.io/spring-framework/reference/core/beans/factory-extension.html)
