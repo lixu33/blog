@@ -493,7 +493,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 - [TypeScript 与 ES6 语法要点](/frontend/typeScript)：类型系统与编译选项
 - [Caddy 入门：自动 HTTPS 与反向代理](/devops/caddy)：上线时的反代与 HTTPS
-- [Docker 生产落地笔记：镜像瘦身、数据持久化与线上排障](/devops/docker)：前端产物的镜像与部署
+- [Docker 上线：镜像、数据与排障](/devops/docker)：前端产物的镜像与部署
 
 ## 参考
 

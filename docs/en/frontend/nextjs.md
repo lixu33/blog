@@ -493,7 +493,7 @@ Child segments inherit fields from the parent segment when they do not declare t
 
 - [TypeScript and ES6 syntax essentials](/en/frontend/typeScript): type system and compiler options
 - [Getting started with Caddy: automatic HTTPS and reverse proxy](/en/devops/caddy): reverse proxy and HTTPS for production
-- [Docker in Production Notes](/en/devops/docker): images and deployment of frontend artifacts
+- [Docker in Production](/en/devops/docker): images and deployment of frontend artifacts
 
 ## References
 

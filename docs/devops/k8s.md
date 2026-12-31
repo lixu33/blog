@@ -320,7 +320,7 @@ kubectl port-forward svc/web 8080:80
 
 ## 相关阅读
 
-- [Docker 生产落地笔记：镜像瘦身、数据持久化与线上排障](/devops/docker)：镜像分层、构建与运行参数
+- [Docker 上线：镜像、数据与排障](/devops/docker)：镜像分层、构建与运行参数
 - [Caddy 入门：自动 HTTPS 与反向代理](/devops/caddy)：集群入口的 TLS 与转发
 - [Redis 原理与高可用方案](/backend/redis)：集群里的缓存与限流方案
 

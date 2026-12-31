@@ -320,7 +320,7 @@ Minimal images without a shell can only be inspected this way.
 
 ## Related Reading
 
-- [Docker in Production Notes](/en/devops/docker): image layers, build and runtime parameters
+- [Docker in Production](/en/devops/docker): image layers, build and runtime parameters
 - [Getting Started with Caddy: Automatic HTTPS and Reverse Proxy](/en/devops/caddy): TLS and forwarding at the cluster ingress
 - [Redis Principles and High Availability Solutions](/en/backend/redis): caching and rate limiting in the cluster
 

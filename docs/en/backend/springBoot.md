@@ -238,7 +238,7 @@ When startup reports a circular dependency, find the dependency cycle first; do 
 ## Related Reading
 
 - [Spring Container, AOP, and Declarative Transaction Implementation](/en/backend/spring): Containers, AOP, and Bean lifecycle
-- [Docker in Production Notes](/en/devops/docker): Building and running application images
+- [Docker in Production](/en/devops/docker): Building and running application images
 - [Kafka Storage and Replication Mechanisms](/en/backend/kafka): Message-driven services and configuration
 - [AES vs. RSA: How to Choose Between Symmetric and Asymmetric Encryption](/en/security/aes): How to handle keys and sensitive fields in configuration
 
