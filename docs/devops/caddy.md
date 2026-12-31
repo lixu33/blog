@@ -245,7 +245,7 @@ curl localhost:2019/metrics          # Prometheus 指标
 
 ## 相关阅读
 
-- [Docker 从入门到实践](/devops/docker)：用 compose 起服务再交给 Caddy 反代
+- [Docker 生产落地笔记：镜像瘦身、数据持久化与线上排障](/devops/docker)：用 compose 起服务再交给 Caddy 反代
 - [Kubernetes 入门指南](/devops/k8s)：多副本部署时的入口与证书
 - [Next.js 全栈应用入门](/frontend/nextjs)：前端服务的生产部署方式
 

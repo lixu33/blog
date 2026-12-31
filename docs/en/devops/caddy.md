@@ -245,7 +245,7 @@ This endpoint is also the entry point for dynamic configuration in containerized
 
 ## Related Reading
 
-- [Docker from Beginner to Practice](/en/devops/docker): start services with compose and hand them to Caddy for reverse proxying
+- [Docker in Production Notes](/en/devops/docker): start services with compose and hand them to Caddy for reverse proxying
 - [Kubernetes Getting Started Guide](/en/devops/k8s): ingress and certificates in multi-replica deployments
 - [Getting Started with Full-Stack Next.js Applications](/en/frontend/nextjs): production deployment for frontend services
 
