@@ -40,3 +40,21 @@ summary:focus-visible,
     min-height: 36px;
   }
 }
+
+// ── 评论浮标：别压正文 ──────────────────────────────────────────────────────
+// 主题默认 >1200 时把按钮甩到正文右侧 48px，≤1200 却把它收回正文里（1100 压 64px）；
+// 390 手机固定在底部右下，会盖住速览卡文字。
+// 修复：≤1200 固定在视口右下角（正文外）；<861 没有足够边距，直接隐藏（评论仍在文末）。
+@media (max-width: 1200px) {
+  .comment-btn-wrapper {
+    width: auto !important;
+    left: auto;
+    right: 16px;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 860px) {
+  .comment-btn-wrapper {
+    display: none !important;
+  }
+}

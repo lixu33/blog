@@ -11,7 +11,6 @@ import LayerStack from './components/LayerStack.vue'
 import Compare from './components/Compare.vue'
 import HomeC2 from './components/HomeC2.vue'
 import ArticleKicker from './ArticleKicker.vue'
-import ArticleRelated from './ArticleRelated.vue'
 import NotFound from './NotFound.vue'
 import { defineComponent, h, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
@@ -374,9 +373,7 @@ const Layout = defineComponent({
         // 自定义 404：纸感排版 + 中英双语（按 URL 前缀判断语言）
         'not-found': () => h(NotFound),
         // 在文章页标题区之前注入阅读进度条 + 章节计数（非文章页自己会渲染为空）
-        'doc-before': () => [slots['doc-before']?.(), h(ReadingProgress), h(ArticleKicker)],
-        // 文末「相关阅读」（mock 里的底部推荐列表）
-        'doc-after': () => [slots['doc-after']?.(), h(ArticleRelated)]
+        'doc-before': () => [slots['doc-before']?.(), h(ReadingProgress), h(ArticleKicker)]
       })
   }
 })
