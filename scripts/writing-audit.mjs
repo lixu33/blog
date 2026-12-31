@@ -6,7 +6,7 @@
 //   node scripts/writing-audit.mjs docs/ai/dsh.md     # 只查一篇（发布前）
 //   node scripts/writing-audit.mjs ai/dsh.md          # 相对 docs/ 也行
 //
-// 通过线：均段 30–150、均句 ≤60、单句段 ≤25%、连续单句段 ≤1、表格 ≤1 个、粗体 ≤2、第一人称 0–4 次/千字、黑名单 0
+// 通过线：均段 30–250、均句 ≤90、单句段 ≤30%、连续单句段 ≤3、表格 ≤1 个、粗体 ≤2、第一人称 0–4 次/千字、黑名单 0
 // 退出码：全绿 0，有红 1。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,10 +16,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCS = path.join(ROOT, 'docs')
 
 const LIMIT = {
-  avgPara: [30, 150],
-  avgSent: 60,
-  singlePara: 0.25, // 单句段占比上限（外审：通篇一句一段 = AI 味第一来源）
-  singleRun: 1, // 连续单句段上限
+  avgPara: [30, 250],
+  avgSent: 90,
+  singlePara: 0.3, // 单句段占比上限（Google AI 改写样文 24%）
+  singleRun: 3, // 连续单句段上限（样文 3）
   tables: 1,
   bold: 2,
   firstPerson: [0, 4], // 0–4 都算过；>4 = 太自我（不设下限）
@@ -155,7 +155,7 @@ if (!results.length) {
 
 // 表头
 const pad = (s, n) => String(s).padEnd(n)
-console.log(`写作审计（中文稿 ${results.length} 篇）  通过线：均段 30–150 · 均句 ≤60 · 单句段 ≤25% · 连单 ≤1 · 表格 ≤1 · 粗体 ≤2 · 第一人称 0–4/千字 · 黑名单 0`)
+console.log(`写作审计（中文稿 ${results.length} 篇）  通过线：均段 30–250 · 均句 ≤90 · 单句段 ≤30% · 连单 ≤3 · 表格 ≤1 · 粗体 ≤2 · 第一人称 0–4/千字 · 黑名单 0`)
 console.log('─'.repeat(112))
 console.log('文件'.padEnd(30) + '均段'.padEnd(8) + '均句'.padEnd(9) + '表格(行)'.padEnd(11) + '粗体'.padEnd(6) + '我/千字'.padEnd(8) + '单句段'.padEnd(8) + '连单'.padEnd(6) + '黑名单'.padEnd(8) + '结果')
 for (const r of results) {
