@@ -1,9 +1,9 @@
 ---
 isTimeLine: true
 title: "JNA: Calling Native Libraries from Java in Practice"
-description: JNA's invocation model, type and struct mapping, memory and threading considerations, and trade-offs versus JNI and the FFM API finalized as of JDK 22. Includes API changes after JNA 5.x (loadLibrary deprecated) and common pitfalls.
+description: JNA's invocation model, type and struct mapping, memory and threading considerations, and trade-offs against JNI and the FFM API finalized in JDK 22. Includes API changes since JNA 5.x (loadLibrary deprecated) and common pitfalls.
 date: 2024-06-03
-updated: 2026-10-31
+updated: 2026-12-30
 author: 烟霞不系舟
 lang: zh-CN
 categories:
@@ -16,30 +16,42 @@ tags:
 head:
 - - meta
   - name: keywords
-    content: JNA,Java Native Access,JNI,FFM API,Calling DLLs from Java,Structure Mapping
-translatedFrom: f9f670fbe64c436e
+    content: JNA,Java Native Access,JNI,FFM API,Calling a DLL from Java,Structure mapping
+translatedFrom: d85a960b5ad9964c
 ---
 # JNA: Calling Native Libraries from Java in Practice
 
-There are three ways for Java to call C/C++ dynamic libraries: JNI, JNA, and FFM. Most triggering scenarios fall into three categories—the vendor only provides `.so`/`.dll`, the project already has an existing native library, or a certain system call is not wrapped by the JDK.
+The project runs on JDK 21, the vendor only provided a `.so`, and no one on the team can write a C bridge.
 
-This article first compares the three approaches, then explains JNA's calling flow and a few error-prone areas.
+There are usually three scenarios for integrating a native library.
 
-## When should you use JNA
+The vendor only provides a `.so`/`.dll`, the project already has an existing native library, or a system call isn't wrapped by the JDK.
 
-| Approach | Performance | Suitable for |
-|---|---|---|
-| JNI | Highest | Can accept maintaining C bridge code |
-| **JNA** | Medium (has reflection and invocation overhead) | Don't want to touch C; quickly integrate existing libraries |
-| **FFM** (`java.lang.foreign`) | High (close to JNI) | New projects on JDK 22+ |
+I ran into the first case: JNI requires writing C headers and a bridge layer yourself, and no one on the team could take it on.
 
-JNI requires writing C headers and a bridge layer yourself; JNA and FFM do not.
+FFM was still a preview in JDK 21 and earlier.
 
-The FFM API became final in JDK 22 (it was preview in JDK 21 and earlier), and JDK 25 has become an LTS, so **new projects on JDK 22+ should evaluate FFM first**; JNA is better suited to existing projects or scenarios that need its advanced features (automatic struct mapping, callbacks, `Pointer` arithmetic).
+I first got the calls working with JNA, and will decide later whether to migrate to FFM.
 
-## 1. Loading libraries
+## Why Start with JNA
 
-Since JNA 5.x, `Native.loadLibrary` has been deprecated; use `Native.load` uniformly:
+Among the three approaches, JNI has the highest performance, provided you can accept maintaining C bridge code.
+
+Neither JNA nor FFM requires writing a C bridge.
+
+JNA has moderate performance, with reflection and call overhead; it's suitable when you don't want to touch C and need to integrate an existing library quickly.
+
+FFM (`java.lang.foreign`) has high performance, close to JNI.
+
+The FFM API became final in JDK 22, and JDK 25 is now LTS.
+
+So new projects on JDK 22+ should evaluate FFM first.
+
+The project is stuck on JDK 21, so we went with JNA first.
+
+## Getting Native.load Working for the First Time
+
+`Native.loadLibrary` has been deprecated since JNA 5.x; use `Native.load` instead.
 
 ```java
 import com.sun.jna.Library;
@@ -52,17 +64,21 @@ public interface MyLib extends Library {
 MyLib lib = Native.load("mylib", MyLib.class);
 ```
 
-The library name does not need the `lib` prefix or extension. JNA searches according to platform rules:
+The interface only declares the functions to call; the library name omits the `lib` prefix and file extension.
 
-| Platform | File actually looked up |
+JNA searches for the actual file according to platform rules:
+
+| Platform | File actually searched for |
 |---|---|
 | Linux | `libmylib.so` |
 | macOS | `libmylib.dylib` |
 | Windows | `mylib.dll` |
 
-Search paths come from `jna.library.path`, `java.library.path`, and system default paths. When not found, the exception message lists all filenames attempted; just look there.
+The search path comes from `jna.library.path`, `java.library.path`, and the system default paths.
 
-Explicitly specify the full path or options:
+If it can't be found, the exception message lists every filename it tried.
+
+To specify a full path or options, use the overload that takes `opts`:
 
 ```java
 Map<String, Object> opts = new HashMap<>();
@@ -71,27 +87,42 @@ opts.put(Library.OPTION_CALLING_CONVENTION, 0);      // stdcall=0(Windows 需注
 MyLib lib = Native.load("/opt/mylib/libmylib.so", MyLib.class, opts);
 ```
 
-`OPTION_STRING_ENCODING` deserves separate mention: JNA by default converts `String` using the platform default charset. On Windows in a GBK environment, this will pass UTF-8 to the native function, manifesting as "Chinese characters turning into garbled text".
+By default, `OPTION_STRING_ENCODING` converts `String` using the platform charset; on Windows in a GBK environment, UTF-8 gets passed to the native function and Chinese becomes garbled.
 
-## 2. Type mapping
+If Chinese comes out garbled, first set this option to `UTF-8`.
 
-| Java | C |
-|---|---|
-| `byte` | `int8_t` / `char` |
-| `short` | `int16_t` |
-| `int` | `int32_t` |
-| `long` | **Platform-dependent**, see below |
-| `float` / `double` | `float` / `double` |
-| `String` | `const char*` |
-| `Pointer` | Any pointer |
-| `int[]` | `int*` (arrays passed by address) |
+A value of 0 for `OPTION_CALLING_CONVENTION` is stdcall, which needs attention on Windows.
 
-**`long` is the biggest pitfall**: C's `long` is 8 bytes on 64-bit Linux and 4 bytes on Windows (LP64 vs LLP64). Java's `long` is always 8 bytes, so:
+`UnsatisfiedLinkError: no xxx in java.library.path` usually means the library name or path is wrong.
 
-- The native parameter is C `long` and runs on Windows → use `int` on the Java side
-- Want semantics independent of platform → use `NativeLong` in Java, or directly change the native interface to use `int64_t`
+It can also be a missing dependency `.so`; check with `ldd`.
 
-## 3. Struct mapping
+## C long and Java long Have Different Widths
+
+Common type mappings:
+
+- `byte` to `int8_t` / `char`
+- `short` to `int16_t`
+- `int` to `int32_t`
+- `long` width varies by platform, see below
+- `float` / `double` to `float` / `double`
+- `String` to `const char*`
+- `Pointer` to any pointer
+- `int[]` to `int*`, with the array passed by address
+
+`long` is the biggest trap.
+
+On 64-bit Linux, C `long` is 8 bytes; on Windows, it is 4 bytes, corresponding to LP64 and LLP64.
+
+Java `long` is always 8 bytes; when the widths differ, return values will be wrong.
+
+If a native parameter is a C `long` and runs on Windows, use `int` on the Java side.
+
+To make the semantics platform-independent, use `NativeLong`, or change the native interface to `int64_t`.
+
+When return values are clearly wrong, check the width of `long` first.
+
+## Structure write and read Cannot Be Omitted
 
 ```java
 import com.sun.jna.Structure;
@@ -106,11 +137,19 @@ public class Point extends Structure {
 }
 ```
 
-Key points:
+Field order must match the C struct; without `@FieldOrder`, JNA falls back to reflection order, which is unreliable.
 
-1. **Field order must match the C struct**. If `@FieldOrder` is omitted, reflection order is used (unreliable); since JNA 5, it must be explicitly declared
-2. **`Structure` has two memory views**: the Java object and native memory. Before calling, call `write()` to synchronize Java fields to native memory; after calling, call `read()` to synchronize back. Use `Structure.ByReference` / `ByValue` to specify the passing method
-3. **Java reference types cannot appear in structs** (except `String`, which is handled as `char*`); nested structs must use instances of the same type
+Since JNA 5, `@FieldOrder` must be declared explicitly.
+
+`Structure` has two memory views: the Java object and native memory.
+
+Before the call, `write()` syncs Java fields to native memory; after the call, `read()` syncs them back.
+
+Specify the passing mode explicitly with `Structure.ByReference` or `Structure.ByValue`.
+
+A structure cannot contain Java reference types, except `String`, which is treated as `char*`.
+
+Nested structures must use instances of the same type.
 
 ```java
 Point p = new Point();
@@ -121,9 +160,35 @@ lib.fillPoint(p);       // 原生函数修改内存
 p.read();               // 读回 Java 字段
 ```
 
-## 4. Error handling
+If you omit `write()` or `read()`, the fields will be out of sync with native memory.
 
-When a native function reports errors via `errno`, the interface method must declare `throws LastErrorException`; only then will JNA check `errno` after the return value and throw:
+If the structure memory layout doesn't match C, the JVM will crash and leave an `hs_err_pid` file.
+
+## Callbacks Need Strong References, Shared Memory Needs Locking
+
+```java
+public interface MyCallback extends Callback {
+    void invoke(int result);
+}
+```
+
+The callback object must be held by a strong reference, usually in a static field or a container member.
+
+Otherwise, once the callback is garbage-collected, a subsequent call from the native side will crash the JVM outright.
+
+This is the most typical cause of JNA crashes.
+
+As for threading, JNA itself does no synchronization; whether the native library is thread-safe depends entirely on the library itself.
+
+The same `Library` instance can be shared across threads; method calls themselves are independent.
+
+Shared `Structure` or `Memory` instances need your own locking.
+
+## errno Must Be Declared as LastErrorException
+
+When a native function reports errors via `errno`, the interface method must declare `throws LastErrorException`.
+
+Only then will JNA check `errno` after the return value and throw.
 
 ```java
 public interface MyLib extends Library {
@@ -138,37 +203,32 @@ try {
 }
 ```
 
-If `throws` is not declared, no exception will be thrown; it will only silently return an error value—this is an easily missed part during troubleshooting.
+`e.getErrorCode()` is equivalent to `Native.getLastError()`; check the man pages for the meaning of `errno` on your platform.
 
-## 5. Performance and memory
+Without declaring `throws`, no exception is thrown; it only silently returns an error value.
 
-Every JNA call incurs overhead from crossing the JNI boundary + reflective dispatch, on the order of microseconds. Optimization directions:
+This is an easy link to miss when troubleshooting.
 
-| Method | Description |
-|---|---|
-| Reduce number of calls | Pass arrays in batches instead of calling in a loop one at a time |
-| Use `Memory` for direct allocation | `new Memory(size)` allocates off-heap memory; use `Pointer` to read/write and avoid `byte[]` copies |
-| Avoid frequently creating `Structure` | Struct objects can be reused; after changing fields, only `write()` is needed |
-| Turn off type-checking overhead | Production generally requires no additional handling; do not enable `OPTION_ALLOW_OBJECTS` when calling `Native.load` |
+## Microsecond-Level Overhead and Two Sources of Memory Leaks
 
-**Two sources of memory leaks**:
+Every JNA call incurs the overhead of crossing the JNI boundary plus reflection dispatch, on the order of microseconds.
 
-1. Memory allocated by `Memory` / `Native.malloc` is freed by GC or `dispose()`; if continuously held in a long-lived object, it will grow
-2. Memory allocated by the native library itself and returned as a pointer is not freed by JNA; you must call the corresponding `free` function
+There are several optimization directions:
 
-## 6. Callbacks and threads
+- Reduce the number of calls: pass arrays in batches instead of making individual calls in a loop
+- Use `new Memory(size)` to allocate off-heap memory and read/write with `Pointer`, avoiding `byte[]` copies
+- Avoid creating `Structure` objects frequently; structure objects can be reused, and after changing fields you only need `write()`
+- Turn off type-checking overhead; production generally doesn't need extra handling, and don't enable `OPTION_ALLOW_OBJECTS` when calling `Native.load`
 
-```java
-public interface MyCallback extends Callback {
-    void invoke(int result);
-}
-```
+There are two sources of memory leaks.
 
-The callback object must be held by a strong reference (usually a static field or a container member); otherwise, after it is reclaimed by GC, a subsequent call from the native side will directly crash the JVM. This is the most typical cause of JNA crashes.
+Memory allocated by `Memory` or `Native.malloc` is released by GC or `dispose()`; if a long-lived object keeps holding it, usage will grow.
 
-Threading: JNA itself does not synchronize; whether the native library is thread-safe depends entirely on the library itself. The same `Library` instance can be shared across multiple threads (method calls themselves are independent), but shared `Structure`/`Memory` instances need to be locked by yourself.
+For memory allocated by the native library itself and returned as a pointer, JNA is not responsible for freeing it; you must call the corresponding `free` function.
 
-## 7. Comparison with JDK 22+ FFM
+When memory keeps growing, check these two places first.
+
+## Should We Migrate to FFM Later?
 
 ```java
 // FFM 的写法（JDK 22+）
@@ -180,32 +240,28 @@ MethodHandle add = linker.downcallHandle(
 int result = (int) add.invokeExact(1, 2);
 ```
 
-Differences:
+FFM is built into the JDK and needs no third-party dependency; JNA requires an extra jar.
 
-- FFM is built into the JDK and requires no third-party dependency; JNA requires an additional jar
-- FFM has lower call overhead, and memory lifetime is explicitly managed by `Arena`, so there is no "forgot to free"
-- JNA's automatic struct mapping is more convenient; FFM requires manually calculating `MemoryLayout`, with more boilerplate code
+FFM has lower call overhead, and memory lifetimes are explicitly managed by `Arena`, so you won't forget to `free`.
 
-Selection advice: For new projects on JDK 22+, use FFM; if there is already a large amount of JNA code, or you need automatic struct mapping and rich community wrappers (such as the Windows API in `jna-platform`), continue using JNA.
+JNA's automatic structure mapping is more convenient; FFM requires manually calculating `MemoryLayout`, with more boilerplate.
 
-## 8. Troubleshooting checklist
+My judgment: if a project already has a lot of JNA code, or needs automatic structure mapping, callbacks, `Pointer` arithmetic, and community wrappers like `jna-platform`, keep using JNA.
 
-| Symptom | Common cause |
-|---|---|
-| `UnsatisfiedLinkError: no xxx in java.library.path` | Incorrect library name/path, or other dependent .so files are missing (check with `ldd`) |
-| JVM crashes after the call (hs_err_pid) | Callback object was GC'd, struct memory layout inconsistent with C |
-| Return value clearly wrong | `long` width mismatch (Windows C long is 4 bytes) |
-| Chinese garbled text | `OPTION_STRING_ENCODING` not set to UTF-8 |
-| Memory keeps growing | `Memory` not released, or native-side allocated memory not freed with `free` |
+The Windows API wrappers in `jna-platform` are exactly this kind of ready-made wrapper.
 
-## Related reading
+The conditions for changing your mind are also clear: the project upgrades to JDK 22+, call overhead becomes a bottleneck, or you want to use `Arena` to manage memory lifetimes.
 
-- [Netty's event loop, Pipeline, and zero-copy](/en/backend/netty): custom protocols and zero-copy
-- [Spring container, AOP, and declarative transactions implementation](/en/backend/spring): encapsulating native calls in Spring projects
-- [AES and RSA: How to choose between symmetric and asymmetric encryption](/en/security/aes): encryption library invocation and mode selection
+If you're still on JDK 21, or depend on wrappers like `jna-platform`, there's no need to migrate.
+
+## Related Reading
+
+- [Netty's Event Loop, Pipeline, and Zero-Copy](/en/backend/netty): custom protocols and zero-copy
+- [Spring Container, AOP, and Declarative Transactions](/en/backend/spring): wrapping native calls in a Spring project
+- [AES vs. RSA: Choosing Between Symmetric and Asymmetric Encryption](/en/security/aes): calling encryption libraries and choosing modes
 
 ## References
 
-- [JNA Official Documentation and API](https://java-native-access.github.io/jna/5.14.0/javadoc/)
+- [JNA official documentation and API](https://java-native-access.github.io/jna/5.14.0/javadoc/)
 - [JEP 454: Foreign Function & Memory API](https://openjdk.org/jeps/454)
-- [JNA Structure Usage Instructions](https://github.com/java-native-access/jna/blob/master/www/StructuresAndUnions.md)
+- [JNA Structure usage guide](https://github.com/java-native-access/jna/blob/master/www/StructuresAndUnions.md)

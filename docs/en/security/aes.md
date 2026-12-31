@@ -1,78 +1,83 @@
 ---
 isTimeLine: true
-title: "AES vs. RSA: Choosing Between Symmetric and Asymmetric Encryption"
-description: Division of labor between symmetric and asymmetric encryption, key and mode selection, with Java implementation. Focuses on why not to use AES/ECB, where RSA's encryption length limit comes from, and how to build hybrid encryption outside TLS.
+title: "AES vs RSA: Choosing Between Symmetric and Asymmetric Encryption"
+description: Division of labor between symmetric and asymmetric encryption, key and mode selection, with Java implementation. Focuses on why not to use AES/ECB, where RSA's encryption length limit comes from, and how to build hybrid encryption outside of TLS.
 date: 2024-05-21
-updated: 2026-10-31
+updated: 2026-12-30
 tags:
 - AES
 - RSA
 - Symmetric encryption
 - Asymmetric encryption
 - Java
-- Encryption algorithm
+- Encryption Algorithm
 categories:
 - Information Security
 - Security
-- Encryption
+- Encryption Technology
 head:
 - - meta
   - name: keywords
-    content: AES,RSA,Symmetric Encryption,Asymmetric encryption,AES/GCM,Encryption mode,Java encryption,Hybrid encryption,Key Management
-translatedFrom: 3eae3bc18b07cb1f
+    content: AES,RSA,Symmetric encryption,Asymmetric encryption,AES/GCM,Encryption mode,Java encryption,Hybrid encryption,Key Management
+translatedFrom: 97dfdb58ca04200f
 ---
-# AES vs. RSA: How to Choose Between Symmetric and Asymmetric Encryption
+# AES vs RSA: Choosing Between Symmetric and Asymmetric Encryption
 
-AES and RSA solve different problems: the former encrypts data, the latter encrypts keys. Using them separately isn't complicated, but when combined for hybrid encryption, the choice of mode and padding is easy to get wrong.
+AES and RSA solve different problems: the former encrypts data, while the latter encrypts keys.
 
-Below, I'll cover selection, AES, RSA, and hybrid encryption in that order.
+Each is straightforward on its own, but when combined for hybrid encryption, choosing modes and padding is easy to get wrong.
 
-## The Bottom Line
+## The Short Answer
 
-| Scenario | What to Use | Why |
-|---|---|---|
-| Bulk data encryption (files, fields, message bodies) | AES-256-GCM | Symmetric encryption, high throughput, with authentication |
-| Key exchange, digital signatures, certificates | RSA-2048 or higher, or ECDSA/Ed25519 | Asymmetric encryption, can be transmitted publicly |
-| Need to send large files while preventing man-in-the-middle attacks | Hybrid encryption: RSA/ECDSA for key negotiation, AES for data encryption | This is how TLS works |
+For bulk data encryption (files, fields, message bodies), use AES-256-GCM. Symmetric encryption offers high throughput and includes authentication.
 
-In one sentence: **asymmetric encryption is responsible for "securely delivering the key," while symmetric encryption is responsible for "actually moving the data."** Using RSA to directly encrypt business data is a common misuse; see the length limit below for why.
+For key exchange, digital signatures, and certificates, use RSA-2048 or higher, or ECDSA/Ed25519. This type of asymmetric encryption can be shared publicly.
 
----
+If you need to transfer large files while preventing man-in-the-middle attacks, use hybrid encryption: negotiate a key with RSA/ECDSA and encrypt data with AES.
 
-## 1. AES: Symmetric Encryption
+This is how TLS works.
 
-AES (Advanced Encryption Standard) uses the same key for encryption and decryption, supports 128/192/256-bit key lengths, and processes plaintext in 128-bit blocks.
+Asymmetric encryption is responsible for "delivering the key securely," while symmetric encryption is responsible for "actually moving the data."
 
-### 1.1 Encryption Process
+Using RSA to directly encrypt business data is a common misuse, due to its length limit.
 
-1. **Key generation**: Choose a 128, 192, or 256-bit key
-2. **Data blocking**: Split plaintext into 128-bit blocks; pad the final incomplete block according to the padding rules
-3. **Multiple rounds of transformation**: Each round includes SubBytes, ShiftRows, MixColumns, and AddRoundKey
+## AES: Symmetric Encryption
 
-The number of rounds is determined by key length:
+AES (Advanced Encryption Standard) uses the same key for encryption and decryption.
 
-| Key Length | Block Size | Rounds |
-|---|---|---|
-| AES-128 | 128 bits | 10 |
-| AES-192 | 128 bits | 12 |
-| AES-256 | 128 bits | 14 |
+Keys support 128/192/256 bits, and plaintext is processed in 128-bit blocks.
 
-Decryption is the inverse of the above steps: inverse SubBytes, inverse ShiftRows, inverse MixColumns, and AddRoundKey, in reverse order.
+### Encryption Process
 
-### 1.2 Modes of Operation: ECB Must Not Be Used
+1. Key generation: choose a 128-, 192-, or 256-bit key
+2. Data blocking: split plaintext into 128-bit blocks; pad the final incomplete block according to the padding rule
+3. Multiple rounds of transformations: each round includes byte substitution (SubBytes), row shifting (ShiftRows), column mixing (MixColumns), and AddRoundKey
 
-AES is just a block cipher; actual encryption requires a mode of operation. This is where people most easily get tripped up:
+The number of rounds is determined by the key length; all three key sizes use 128-bit blocks.
 
-| Mode | Authenticated | Description |
-|---|---|---|
-| ECB | No | **Do not use**. Identical plaintext blocks produce identical ciphertext blocks; outlines remain visible after encrypting images |
-| CBC | No | Requires a random IV, and the IV must not repeat; prevents pattern leakage but not tampering |
-| CTR | No | Turns a block cipher into a stream cipher; likewise, the counter must not be reused |
-| GCM | Yes | Recommended default. Verifies integrity while encrypting; IV should be 96 bits and never reused |
+AES-128 has 10 rounds, AES-192 has 12 rounds, and AES-256 has 14 rounds.
 
-The concrete consequence of using ECB: when encrypting a batch of records with the same structure (such as ID numbers or amount fields), identical byte blocks appear at the same positions in the ciphertext. An attacker can tell which rows are equal without decrypting anything.
+Decryption is the inverse of the above steps: InvSubBytes, InvShiftRows, InvMixColumns, and AddRoundKey, in reverse order.
 
-### 1.3 Java Implementation
+### Modes of Operation: Do Not Use ECB
+
+AES is just a block cipher; in practice, encryption requires a mode of operation, and this is where mistakes are most common.
+
+ECB provides no authentication; identical plaintext blocks produce identical ciphertext blocks, and an encrypted image can still reveal its outline.
+
+When ECB encrypts records with the same structure, identical byte blocks appear in the same positions in the ciphertext.
+
+For example, with ID numbers or amount fields, an attacker can tell which rows are equal without decrypting.
+
+CBC requires a random IV, and the IV must not be reused; it prevents pattern leakage but does not prevent tampering.
+
+CTR turns a block cipher into a stream cipher; the counter likewise must not be reused, and it provides no authentication.
+
+GCM verifies integrity during encryption, is recommended as the default option, and its IV should be 96 bits and never reused.
+
+When writing new code, I only choose GCM and never touch ECB.
+
+### Java Implementation
 
 ```java
 import javax.crypto.Cipher;
@@ -118,40 +123,44 @@ public class AesGcmExample {
 
 Key points:
 
-- `AES/GCM/NoPadding` requires no padding; GCM provides its own authentication tag
-- The IV must be randomly generated and stored alongside the ciphertext (typically prepended to the ciphertext header). **Reusing an IV under the same key directly breaks GCM's security**
-- The `AES/ECB/PKCS5Padding` found in old tutorials may run, but it should not appear in new code
+- `AES/GCM/NoPadding` uses no padding; GCM includes an authentication tag
+- IV must be randomly generated and stored alongside the ciphertext (usually prefixed to the ciphertext), and reusing an IV under the same key directly compromises GCM's security
+- `AES/ECB/PKCS5Padding` from old tutorials may run, but should not appear in new code
 
----
+## RSA: Asymmetric Encryption
 
-## 2. RSA: Asymmetric Encryption
+RSA uses a key pair: public key for encryption, private key for decryption.
 
-RSA uses a key pair: public key for encryption, private key for decryption. Its security is based on the integer factorization problem—given n = p×q, deriving p and q is computationally infeasible.
+Its security is based on the integer factorization problem: given n = p×q, deriving p and q is computationally infeasible.
 
-### 2.1 Key Generation Process
+### Key Generation Process
 
 1. Choose two large primes p and q
 2. Compute n = p × q as the modulus
 3. Compute Euler's totient φ(n) = (p−1)(q−1)
-4. Choose an integer e such that 1 < e < φ(n) and e is coprime with φ(n) (commonly 65537)
+4. Choose an integer e such that 1 < e < φ(n) and e is coprime to φ(n) (commonly 65537)
 5. Compute d such that d × e ≡ 1 (mod φ(n))
 6. Public key (e, n), private key (d, n)
 
-Encryption: C = M^e mod n; Decryption: M = C^d mod n.
+Encryption: C = M^e mod n; decryption: M = C^d mod n.
 
-### 2.2 Key Length and a Hard Limit
+### Key Length and a Hard Limit
 
-| Key Length | Status |
-|---|---|
-| 1024 bits | No longer secure; do not use for new systems |
-| 2048 bits | Current minimum requirement |
-| 3072/4096 bits | Greater security margin, slower computation |
+1024 bits is no longer secure and should not be used in new systems; 2048 bits is the current minimum requirement.
 
-**Critical limitation**: The length of data RSA can encrypt is constrained by the key length. For a 2048-bit key with PKCS#1 v1.5 padding, a single block holds at most 245 bytes (256 bytes of key capacity minus 11 bytes of padding overhead). Anything larger must be split into blocks, and block-wise encryption easily introduces padding oracle–type issues.
+3072/4096 bits provide a larger security margin but are slower.
 
-Therefore, RSA's correct use is to encrypt **symmetric keys** (around 32 bytes), not business data.
+The amount of data RSA can encrypt is constrained by the key length.
 
-### 2.3 Java Implementation
+With a 2048-bit key and PKCS#1 v1.5 padding, for example, a single block can hold at most 245 bytes.
+
+This is the result of subtracting 11 bytes of padding overhead from the 256-byte key capacity.
+
+Anything larger must be split into chunks, and chunked encryption is prone to padding oracle-type issues.
+
+Therefore, the correct use of RSA is to encrypt symmetric keys (around 32 bytes), not business data.
+
+### Java Implementation
 
 ```java
 import javax.crypto.Cipher;
@@ -194,14 +203,16 @@ public class RsaExample {
 
 Key points:
 
-- The "ECB" in `RSA/ECB/...` does not represent a block mode; RSA processes only a single block, and this notation is a historical leftover
+- The "ECB" in `RSA/ECB/...` does not represent a block mode; RSA only handles a single block, and this notation is legacy
 - Use OAEP for padding, not PKCS1Padding (the latter has a padding oracle attack surface)
-- Ciphertext must be Base64 or Hex encoded before transmission/storage; directly converting binary to a string will lose bytes
-- Signing with a 4096-bit key takes about 4 times as long as with 2048-bit; evaluate carefully for high-frequency server-side signing scenarios
+- Ciphertext must be Base64- or Hex-encoded before transmission/storage; directly converting binary to a string loses bytes
+- Signing with a 4096-bit key takes about 4 times as long as with a 2048-bit key; evaluate this for high-frequency signing on the server
 
-### 2.4 Extracting the Public Key from the Private Key
+### Extracting the Public Key from the Private Key
 
-The PKCS#8 structure of an RSA private key includes CRT parameters (modulus n, public exponent e, private exponent d, p, q, etc.), so the public key can be reconstructed from the private key:
+The PKCS#8 structure of an RSA private key includes CRT parameters (modulus n, public exponent e, private exponent d, p, q, etc.).
+
+Therefore, the public key can be reconstructed from the private key.
 
 ```java
 import java.security.KeyFactory;
@@ -224,19 +235,17 @@ RSAPublicKeySpec pubSpec =
 PublicKey publicKey = keyFactory.generatePublic(pubSpec);
 ```
 
-Note: Only CRT-format private keys allow this. If the private key has been stripped down to only (d, n), the public exponent e cannot be recovered.
+Only private keys in CRT format can do this; if the private key has been stripped down to just (d, n), the public exponent e cannot be recovered.
 
----
+## How the Two Work Together
 
-## 3. How the Two Work Together
-
-TLS is the standard answer:
+TLS is the standard answer for this combination.
 
 1. The client and server negotiate a session key using RSA or ECDHE
 2. All subsequent traffic is encrypted with AES-GCM
 3. The asymmetric part is used only once during the handshake
 
-The same applies to self-built systems:
+The same applies in self-built systems:
 
 ```
 随机生成 AES-256 密钥 K
@@ -244,31 +253,33 @@ The same applies to self-built systems:
 双方用 K 做 AES-GCM 通信，密钥定期轮换
 ```
 
-The benefits: asymmetric operations are minimized (RSA decryption is orders of magnitude slower than AES), and high-volume traffic goes through symmetric encryption.
+The benefit is minimizing the number of asymmetric operations while all high-volume traffic goes through symmetric encryption.
 
----
+RSA decryption is several orders of magnitude slower than AES; this order cannot be reversed.
 
-## 4. Practical Guidelines
+I prefer to confine the asymmetric part to the handshake step and leave everything afterward to symmetric encryption.
+
+## Practice Points
 
 | Item | Requirement |
 |---|---|
 | AES mode | Prefer GCM; CBC must use a random IV and never reuse it |
-| IV / Nonce | Regenerate for every encryption, store with the ciphertext, never reuse |
-| RSA padding | OAEP SHA-256, not PKCS1 v1.5 |
-| RSA key | 2048 bits minimum; treat 1024 bits as invalid |
-| Ciphertext encoding | Base64 or Hex; never directly convert binary to string |
-| Key storage | Never hardcode in source; use KMS, environment variables, or a keystore |
-| Authentication vs. encryption | GCM provides built-in integrity verification; CBC requires additional HMAC |
+| IV / Nonce | Regenerate for every encryption, store with the ciphertext, and never reuse |
+| RSA padding | OAEP SHA-256; do not use PKCS1 v1.5 |
+| RSA key | Start at 2048 bits; treat 1024 bits as invalid |
+| Ciphertext encoding | Base64 or Hex; never convert binary directly to a string |
+| Key storage | Do not hard-code keys in code; use KMS, environment variables, or a key store |
+| Authentication vs encryption | GCM includes integrity verification; CBC requires an additional HMAC |
 
 ## Related Reading
 
-- [JNA: Practices for Calling Native Libraries from Java](/en/backend/jna): Calling native crypto libraries such as OpenSSL
-- [Spring Boot Auto-Configuration and Startup Flow](/en/backend/springBoot): Integrating key configuration and encryption services
-- [Redis Principles and High-Availability Solutions](/en/backend/redis): How to handle sensitive data in caches
+- [JNA: Calling Native Libraries from Java](/en/backend/jna): calling native crypto libraries such as OpenSSL
+- [Spring Boot Auto-Configuration and Startup Process](/en/backend/springBoot): integrating key configuration and encryption services
+- [Redis Principles and High-Availability Options](/en/backend/redis): how to handle sensitive data in the cache
 
 ## References
 
-- [NIST SP 800-38D: GCM Mode Specification](https://csrc.nist.gov/pubs/sp/800/38/d/final)
-- [RFC 8017: PKCS #1 RSA Specification (including padding and length constraints)](https://www.rfc-editor.org/rfc/rfc8017)
+- [NIST SP 800-38D: GCM mode specification](https://csrc.nist.gov/pubs/sp/800/38/d/final)
+- [RFC 8017: PKCS #1 RSA specification (including padding and length constraints)](https://www.rfc-editor.org/rfc/rfc8017)
 - [Java Cryptography Architecture (JCA) Reference Guide](https://docs.oracle.com/en/java/javase/21/security/java-cryptography-architecture-jca-reference-guide.html)
 - [AES (Advanced Encryption Standard) - Wikipedia](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard)

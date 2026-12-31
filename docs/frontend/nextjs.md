@@ -4,7 +4,7 @@ sticky: 1
 title: Next.js 全栈应用入门
 description: 用 App Router 搭一个 Dashboard：目录约定、布局嵌套、Tailwind v4 接入、Server Component 的数据获取与缓存、Route Handler 写接口，以及 error、not-found、loading 三类边界文件。
 date: 2024-05-13
-updated: 2026-10-31
+updated: 2026-12-30
 author: 烟霞不系舟
 lang: zh-CN
 categories:
@@ -32,24 +32,33 @@ head:
 
 # Next.js 全栈应用入门
 
-照抄旧教程的 `getServerSideProps` 到 `app/` 目录下会直接报错，`pages/api` 里的接口在 App Router 项目里也不会被加载——这是从 Pages Router 切过来最先撞上的两件事。
+照抄旧教程的 `getServerSideProps` 到 `app/` 目录下会直接报错。
 
-下面按一个 Dashboard 项目的搭建顺序走：初始化和目录约定、路由与布局、样式与资源、数据获取与缓存、写接口、错误边界，每节末尾标出与 Pages Router 写法的对应关系。
+`pages/api` 里的接口在 App Router 项目里也不会被加载。
+
+从 Pages Router 切过来，最先撞上的就是这两件事。
 
 ## 先分清两套路由
 
-| 对比项 | App Router（`app/`） | Pages Router（`pages/`） |
-|---|---|---|
-| 页面文件 | `page.tsx` | `index.tsx` / `[id].tsx` |
-| 布局 | `layout.tsx`，可嵌套 | `_app.tsx`，全局唯一 |
-| 数据获取 | 组件内 `async` + `fetch` | `getStaticProps` / `getServerSideProps` |
-| 接口 | `route.ts` 导出 `GET`/`POST` | `api/*.js` 导出默认 handler |
+页面文件这边是 `page.tsx`，Pages Router 那边是 `index.tsx` 或 `[id].tsx`。
 
-两套可以共存，但新项目只建 `app/`。`app/` 与 `pages/` 下同名路径同时存在会冲突，迁移完成后再删掉 `pages/`。
+布局用 `layout.tsx`，可以嵌套；Pages Router 只有全局唯一的 `_app.tsx`。
 
-## 一、初始化
+取数据靠组件里的 `async` 和 `fetch`。
 
-Next.js 16 要求 Node 20.9 及以上，先确认版本：
+旧写法是 `getStaticProps` 和 `getServerSideProps`。
+
+接口写在 `route.ts` 里导出 `GET`、`POST`。
+
+旧写法是 `api/*.js` 导出默认 handler。
+
+两套可以共存，但新项目只建 `app/`。
+
+`app/` 与 `pages/` 下同名路径同时存在会冲突，迁移完成后再删掉 `pages/`。
+
+## 初始化先看 Node 版本
+
+Next.js 16 要求 Node 20.9 及以上，先确认版本。
 
 ```bash
 node -v
@@ -57,11 +66,15 @@ npx create-next-app@latest nextjs-dashboard --use-npm \
   --example "https://github.com/vercel/next-learn/tree/main/dashboard/starter-example"
 ```
 
-注意命令是一行，换行要加反斜杠，直接折行会被 shell 拆成两条命令。
+命令是一行，换行要加反斜杠，直接折行会被 shell 拆成两条命令。
 
-`create-next-app` 会问是否使用 TypeScript、Tailwind、`src/` 目录、App Router 和 Turbopack。这个 starter 已经预置了 TypeScript 和 App Router，交互时选默认即可。
+`create-next-app` 会问是否使用 TypeScript、Tailwind 和 `src/` 目录。
 
-## 二、目录结构
+它还会问 App Router 和 Turbopack 要不要开。
+
+这个 starter 已经预置了 TypeScript 和 App Router，交互时选默认即可。
+
+## 目录里哪些文件会变成路由
 
 ```
 ├── app
@@ -77,16 +90,31 @@ npx create-next-app@latest nextjs-dashboard --use-npm \
 └── postcss.config.mjs
 ```
 
-- `app/`：路由段与组件。`lib/` 放数据查询和工具函数，`ui/` 放展示组件，这两个目录不加路由
-- `public/`：静态资源，按根路径引用，`/hero.png` 对应 `public/hero.png`
-- `scripts/`：数据初始化脚本，通过 `package.json` 的 `seed` 命令执行
-- `next.config.ts`：配置文件。Next.js 15 起脚手架默认生成 TS 版本，`next.config.js` 仍然兼容
+`app/` 放路由段与组件，`lib/` 放数据查询和工具函数，`ui/` 放展示组件。
 
-**只有 `page.tsx` 和 `route.ts` 会生成可访问的路由**，其余文件（组件、工具函数、`layout.tsx`）放在 `app/` 里不会暴露成 URL。
+`lib/` 和 `ui/` 不加路由。
 
-## 三、路由与布局
+`public/` 放静态资源，按根路径引用，`/hero.png` 对应 `public/hero.png`。
 
-文件夹名即路径段，`app/dashboard/invoices/page.tsx` 映射到 `/dashboard/invoices`。`layout.tsx` 包裹同段及以下所有子路由，且**在导航时保持挂载、不重新渲染**，状态和滚动位置都能保留。
+`scripts/` 是数据初始化脚本，通过 `package.json` 的 `seed` 命令执行。
+
+`next.config.ts` 是配置文件，Next.js 15 起脚手架默认生成 TS 版本。
+
+`next.config.js` 仍然兼容。
+
+只有 `page.tsx` 和 `route.ts` 会生成可访问的路由。
+
+组件、工具函数、`layout.tsx` 放在 `app/` 里不会暴露成 URL。
+
+## 文件夹怎么变成路由
+
+文件夹名就是 URL 里的路径段。
+
+`app/dashboard/invoices/page.tsx` 映射到 `/dashboard/invoices`。
+
+`layout.tsx` 包裹同段及以下所有子路由。
+
+导航时布局保持挂载、不重新渲染，状态和滚动位置都能保留。
 
 ```tsx
 // app/dashboard/layout.tsx
@@ -102,15 +130,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 }
 ```
 
-几个约定：
+根布局 `app/layout.tsx` 必须包含 `<html>` 和 `<body>`，且只能有一个。
 
-- 根布局 `app/layout.tsx` 必须包含 `<html>` 和 `<body>`，且只能有一个
-- 布局之间是嵌套关系，子布局渲染在父布局的 `children` 位置
-- 加括号的目录 `(overview)` 是路由组，不影响 URL，只用来共享布局
+布局之间是嵌套关系，子布局渲染在父布局的 `children` 位置。
 
-### 3.1 动态段与 params
+加括号的目录 `(overview)` 是路由组，不影响 URL，只用来共享布局。
 
-`app/dashboard/invoices/[id]/page.tsx` 匹配 `/dashboard/invoices/123`。**Next.js 15 起 `params` 和 `searchParams` 是 Promise，必须 `await`**，直接解构拿到的是 Promise 而不是值：
+### 动态段与 params
+
+`app/dashboard/invoices/[id]/page.tsx` 匹配 `/dashboard/invoices/123`。
+
+Next.js 15 起 `params` 和 `searchParams` 是 Promise，必须 `await`。
+
+直接解构拿到的是 Promise，拿不到值。
 
 ```tsx
 export default async function Page({
@@ -125,9 +157,13 @@ export default async function Page({
 
 捕获全部后续段用 `[...slug]`，可选段用 `[[...slug]]`。
 
-## 四、样式：Tailwind CSS
+## Tailwind 只剩一行导入
 
-脚手架现在装的是 Tailwind v4，**不再有 `@tailwind base/components/utilities` 三行指令**，也默认不生成 `tailwind.config.js`，改为在 CSS 里一行导入：
+脚手架现在装的是 Tailwind v4。
+
+它不再有 `@tailwind base/components/utilities` 三行指令。
+
+默认也不生成 `tailwind.config.js`，改为在 CSS 里一行导入。
 
 ```css
 /* app/ui/global.css */
@@ -138,9 +174,11 @@ export default async function Page({
 }
 ```
 
-`postcss.config.mjs` 里挂 `@tailwindcss/postcss`，这就是全部接入工作。若沿用 v3 的写法（`@tailwind` 指令 + `content` 配置），在 v4 下样式不会生成。
+`postcss.config.mjs` 里挂 `@tailwindcss/postcss`，这就是全部接入工作。
 
-根布局引入全局样式：
+若沿用 v3 的写法，`@tailwind` 指令加 `content` 配置，在 v4 下样式不会生成。
+
+在根布局里引入全局样式。
 
 ```tsx
 import '@/app/ui/global.css';
@@ -158,11 +196,15 @@ export default function RootLayout({
 }
 ```
 
-之后在组件里直接组合类名，`<h1 className="text-blue-500">` 即可。条件类名建议用 `clsx` 或模板字符串拼接，不要手写字符串相加。
+之后在组件里直接组合类名，`<h1 className="text-blue-500">` 即可。
 
-## 五、字体与图片
+条件类名我会用 `clsx` 或模板字符串拼接，不要手写字符串相加。
 
-`next/font` 在构建时下载字体文件并自托管，去掉对外部域名的请求，同时自动生成 `size-adjust` 减少布局偏移：
+## 字体和图片交给 next 处理
+
+`next/font` 在构建时下载字体文件并自托管，去掉对外部域名的请求。
+
+它还会自动生成 `size-adjust`，减少布局偏移。
 
 ```tsx
 // app/ui/fonts.ts
@@ -172,7 +214,7 @@ export const inter = Inter({ subsets: ['latin'] });
 export const lusitana = Lusitana({ weight: ['400', '700'], subsets: ['latin'] });
 ```
 
-在根布局应用：
+在根布局里用上 `inter`。
 
 ```tsx
 import { inter } from '@/app/ui/fonts';
@@ -180,9 +222,11 @@ import { inter } from '@/app/ui/fonts';
 <body className={`${inter.className} antialiased`}>{children}</body>
 ```
 
-中文字体通常体积过大，`next/font/google` 下载慢且子集不全，中文项目更实用的做法是用 `next/font/local` 指向 `public/fonts` 下的 `woff2` 文件。
+中文字体通常体积过大，`next/font/google` 下载慢且子集不全。
 
-`next/image` 提供尺寸优化、懒加载和格式转换：
+中文项目更实用的做法是用 `next/font/local`，指向 `public/fonts` 下的 `woff2` 文件。
+
+`next/image` 提供尺寸优化、懒加载和格式转换。
 
 ```tsx
 import Image from 'next/image';
@@ -196,11 +240,15 @@ import Image from 'next/image';
 />
 ```
 
-必须给 `width`/`height`（或用 `fill` 配合定位父元素），否则会报缺失尺寸。远程图片要在 `next.config.ts` 的 `images.remotePatterns` 里声明域名，未声明的域名会直接报错而不是静默降级。
+必须给 `width`/`height`，或者用 `fill` 配合定位父元素，否则会报缺失尺寸。
 
-## 六、导航与流式渲染
+远程图片要在 `next.config.ts` 的 `images.remotePatterns` 里声明域名。
 
-`<Link>` 在视口内会预取目标路由的代码和 RSC 负载，跳转时无需整页刷新：
+未声明的域名会直接报错，不会静默降级。
+
+## 跳转不整页刷新，慢数据不堵页面
+
+`<Link>` 在视口内会预取目标路由的代码和 RSC 负载，跳转时无需整页刷新。
 
 ```tsx
 import Link from 'next/link';
@@ -210,16 +258,17 @@ import Link from 'next/link';
 ))}
 ```
 
-高亮当前项要在客户端组件里用 `usePathname()` 比较，`Link` 本身不提供激活态样式。
+高亮当前项要在客户端组件里用 `usePathname()` 比较。
 
-### 6.1 分块加载
+`Link` 本身不提供激活态样式。
 
-慢数据不应该阻塞整个页面。两种做法：
+### 分块加载
 
-| 方式 | 适用 |
-|---|---|
-| `loading.tsx` | 整个路由段的首次加载骨架 |
-| `<Suspense fallback>` | 页面内某个异步组件的局部骨架 |
+慢数据不应该阻塞整个页面。
+
+整个路由段的首次加载用 `loading.tsx` 做骨架。
+
+页面内某个异步组件要局部骨架，就用 `<Suspense fallback>`。
 
 ```tsx
 import { Suspense } from 'react';
@@ -232,11 +281,15 @@ import { Suspense } from 'react';
 </div>
 ```
 
-`<Suspense>` 的边界内组件独立流式输出，其余部分先到先渲染。`loading.tsx` 本质上是给整段包了一层 Suspense，两者可以叠加使用。
+`<Suspense>` 边界内的组件独立流式输出，其余部分先到先渲染。
 
-## 七、搜索与分页
+`loading.tsx` 本质上是给整段包了一层 Suspense，两者可以叠加使用。
 
-App Router 里搜索和分页的状态放在 URL 上，用 `searchParams` 读取，服务端渲染结果，链接可直接分享：
+## 搜索和分页把状态放 URL
+
+搜索和分页的状态放在 URL 上，用 `searchParams` 读取。
+
+结果在服务端渲染，链接可以直接分享。
 
 ```tsx
 export default async function Page({
@@ -250,15 +303,27 @@ export default async function Page({
 }
 ```
 
-- 输入框用 `useSearchParams()` + `useRouter().replace()` 更新 URL，加 300ms 防抖，避免每个按键都发一次请求
-- 翻页链接里把 `page` 合并进 query 对象再传给 `href`，其余查询参数原样带过去
-- 数据查询函数要复用，翻页和搜索走同一条路径，分页总数单独查一次 `COUNT`
+输入框用 `useSearchParams()` 和 `useRouter().replace()` 更新 URL。
 
-`<Suspense key={query + currentPage}>` 里的 `key` 必须随查询条件变化，否则切换时会复用旧组件的状态。
+加 300ms 防抖，避免每个按键都发一次请求。
 
-## 八、数据获取
+翻页链接把 `page` 合并进 query 对象再传给 `href`。
 
-Server Component 直接写 `async`，在服务端执行，`fetch` 和数据库查询都不会进客户端包：
+其余查询参数要原样带过去。
+
+数据查询函数要复用，翻页和搜索走同一条路径。
+
+分页总数单独查一次 `COUNT`。
+
+`<Suspense key={query + currentPage}>` 里的 `key` 必须随查询条件变化。
+
+否则切换时会复用旧组件的状态。
+
+## 数据在服务端怎么取
+
+Server Component 直接写 `async`，在服务端执行。
+
+`fetch` 和数据库查询都不会进客户端包。
 
 ```tsx
 export default async function Page() {
@@ -267,36 +332,61 @@ export default async function Page() {
 }
 ```
 
-### 8.1 缓存语义
+### 缓存语义
 
-Next.js 15 起 `fetch` **默认不缓存**，等价于 `cache: 'no-store'`（v14 及以前默认强缓存，这是升级后行为变化最大的一处）：
+Next.js 15 起 `fetch` 默认不缓存，等价于 `cache: 'no-store'`。
 
-| 需求 | 写法 |
-|---|---|
-| 每次请求取新数据 | `fetch(url)` 或显式 `cache: 'no-store'` |
-| 定时重新验证 | `fetch(url, { next: { revalidate: 60 } })` |
-| 构建时取一次 | `export const dynamic = 'force-static'` |
+v14 及以前默认强缓存，这是升级后行为变化最大的一处。
 
-写入后要让相关页面失效，调用 `revalidatePath('/dashboard/invoices')` 或 `revalidateTag('invoices')`，前者按路径，后者给 `fetch` 打 `next: { tags: ['invoices'] }` 后按标签批量失效。
+每次请求取新数据，用 `fetch(url)` 或显式 `cache: 'no-store'`。
 
-### 8.2 与 Pages Router 的对应
+定时重新验证，用 `fetch(url, { next: { revalidate: 60 } })`。
 
-| Pages Router | App Router |
-|---|---|
-| `getStaticProps` | 组件内 `fetch` + `revalidate` |
-| `getServerSideProps` | 组件内 `fetch`，或用 `cookies()`/`headers()` 自动转为动态渲染 |
-| `getStaticPaths` | `generateStaticParams()` |
-| 客户端 `useEffect` 拉数据 | 优先改成服务端取，需要交互时再用 `useSWR`/`useQuery` |
+构建时取一次，写 `export const dynamic = 'force-static'`。
 
-`cookies()`、`headers()` 在 Next.js 15 起同样是异步的，需要 `await`。调用它们会让所在路由退出静态渲染，这是把整个页面变成动态的常见意外原因。
+写入后要让相关页面失效，调用 `revalidatePath('/dashboard/invoices')`。
 
-### 8.3 表单与写入
+或者调用 `revalidateTag('invoices')`。
 
-增删改用 Server Actions：`'use server'` 标记的函数可以直接作为 `<form action={...}>` 的处理器，在服务端执行并在完成后触发 `revalidatePath`。它取代了「建一个 API 路由 + 客户端 `fetch`」的样板代码，但只适用于同源表单提交，外部调用方仍要走 Route Handler。
+前者按路径失效，后者按标签批量失效。
 
-## 九、Route Handler
+用标签失效前，要给 `fetch` 打上 `next: { tags: ['invoices'] }`。
 
-接口放在 `app/api/<path>/route.ts`，按 HTTP 方法导出同名函数：
+### 和 Pages Router 怎么对应
+
+`getStaticProps` 对应组件内的 `fetch` 加 `revalidate`。
+
+`getServerSideProps` 对应组件内的 `fetch`。
+
+也可以用 `cookies()` 或 `headers()`，自动转为动态渲染。
+
+`getStaticPaths` 对应 `generateStaticParams()`。
+
+客户端 `useEffect` 拉数据，优先改成服务端取。
+
+需要交互时再用 `useSWR` 或 `useQuery`。
+
+`cookies()`、`headers()` 在 Next.js 15 起同样是异步的，需要 `await`。
+
+调用它们会让所在路由退出静态渲染。
+
+这是把整个页面变成动态的常见意外原因。
+
+### 表单与写入
+
+增删改用 Server Actions。
+
+`'use server'` 标记的函数可以直接作为 `<form action={...}>` 的处理器。
+
+它在服务端执行，完成后触发 `revalidatePath`。
+
+这取代了「建一个 API 路由 + 客户端 `fetch`」的样板代码。
+
+它只适用于同源表单提交，外部调用方仍要走 Route Handler。
+
+## 接口写成 route.ts
+
+接口放在 `app/api/<path>/route.ts`，按 HTTP 方法导出同名函数。
 
 ```ts
 // app/api/login/route.ts
@@ -312,19 +402,29 @@ export async function POST(request: Request) {
 }
 ```
 
-与 `pages/api` 的差异：
+与 `pages/api` 的写法有几处不同。
 
-- 文件必须叫 `route.ts`，导出的是具名函数而非默认 handler，参数只有 `request`，响应通过返回值而非 `res.status().json()`
-- 默认不缓存，`GET` 需要缓存时加 `export const dynamic = 'force-static'`
-- 路由段可以嵌套，`app/api/invoices/[id]/route.ts` 里 `await params` 拿 id
+文件必须叫 `route.ts`，导出的是具名函数，不是默认 handler。
 
-## 十、错误与 404
+参数只有 `request`，响应通过返回值返回。
 
-| 文件 | 作用范围 |
-|---|---|
-| `error.tsx` | 当前段及子段，必须 `'use client'` |
-| `global-error.tsx` | 根布局自身的错误，需自带 `<html>`/`<body>` |
-| `not-found.tsx` | `notFound()` 触发或路径不匹配 |
+不写 `res.status().json()`。
+
+默认不缓存，`GET` 需要缓存时加 `export const dynamic = 'force-static'`。
+
+路由段可以一层层嵌套。
+
+`app/api/invoices/[id]/route.ts` 里要 `await params` 拿 id。
+
+## 出错和 404 用哪个文件
+
+`error.tsx` 管当前段及子段，必须加 `'use client'`。
+
+`global-error.tsx` 管根布局自身的错误。
+
+它需要自带 `<html>` 和 `<body>`。
+
+`not-found.tsx` 由 `notFound()` 触发，或者路径不匹配。
 
 ```tsx
 'use client';
@@ -345,11 +445,21 @@ export default function Error({
 }
 ```
 
-`error.tsx` 只能捕获其**子段**渲染时抛出的错误，同级的 `layout.tsx` 出错要靠上一层或 `global-error.tsx`。`digest` 是服务端错误的哈希，生产环境不会把堆栈发给客户端，排查要拿这个值去对服务端日志。数据不存在时用 `notFound()` 主动跳 404，比返回空列表更清晰。
+`error.tsx` 只能捕获其子段渲染时抛出的错误。
 
-## 十一、元数据
+同级 `layout.tsx` 出错，要靠上一层或 `global-error.tsx`。
 
-静态元数据导出 `metadata` 对象，`keywords` 是**字符串数组**而非逗号分隔的字符串：
+`digest` 是服务端错误的哈希。
+
+生产环境不会把堆栈发给客户端，排查时我会先拿 `digest` 去对服务端日志。
+
+数据不存在时用 `notFound()` 主动跳 404，比返回空列表更清晰。
+
+## metadata 和 generateMetadata 怎么选
+
+静态元数据导出 `metadata` 对象。
+
+`keywords` 是字符串数组，不是逗号分隔的字符串。
 
 ```tsx
 import type { Metadata } from 'next';
@@ -361,7 +471,9 @@ export const metadata: Metadata = {
 };
 ```
 
-需要按数据动态生成时改用 `generateMetadata`，它和页面一样可以是 `async`：
+需要按数据动态生成时改用 `generateMetadata`。
+
+它和页面一样可以是 `async`。
 
 ```tsx
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -371,7 +483,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 ```
 
-`metadata` 与 `generateMetadata` 在同一个文件里只能二选一。子段未声明时会继承父段的字段，`title` 可以写成 `{ template: '%s | Acme', default: 'Acme' }` 统一加后缀。
+`metadata` 与 `generateMetadata` 在同一个文件里只能二选一。
+
+子段未声明时会继承父段的字段。
+
+`title` 可以写成 `{ template: '%s | Acme', default: 'Acme' }` 统一加后缀。
 
 ## 相关阅读
 

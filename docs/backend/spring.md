@@ -3,7 +3,7 @@ isTimeLine: true
 title: Spring 容器、AOP 与声明式事务的实现
 description: 沿 refresh() 十二步拆解 Spring 容器启动，说明 Bean 从实例化到销毁的回调顺序、AOP 代理在初始化之后才生成的原因、声明式事务的 Advisor 结构与失效条件，以及 DispatcherServlet 处理一次请求的链路。
 date: 2024-06-28
-updated: 2026-10-31
+updated: 2026-12-30
 tags:
 - Spring
 - 源码分析
@@ -18,26 +18,29 @@ head:
   - name: keywords
     content: Spring源码,IoC容器,AOP实现,事务管理,SpringMVC原理,Java框架,Bean生命周期,refresh,TransactionInterceptor
 ---
-
 # Spring 容器、AOP 与声明式事务的实现
 
-项目里「注解没生效」的问题，大多出在容器还没走到那个阶段：`@Autowired` 为 null 说明 Bean 尚未被后处理器处理，`@Transactional` 不生效通常是调用没经过代理，`@PostConstruct` 里拿不到别的 Bean 则是依赖顺序问题。把这几步的先后理清，排查就有落点。
+项目里最常见的一类问题是注解没生效。
 
-下面先串一遍 `refresh()` 的启动流程，再讲 Bean 生命周期里的回调顺序、AOP 代理的生成时机，然后是声明式事务的组装方式与失效条件，最后是 `DispatcherServlet` 处理一次请求的链路。
+`@Transactional` 标了却不回滚，`@Autowired` 的字段是 null。
 
-## 先看三条主线
+前者大多是调用没经过代理。
 
-| 机制 | 落点 | 出问题时的表现 |
-|---|---|---|
-| IoC 容器 | `refresh()` 十二步 | Bean 定义没加载、依赖注入为 null |
-| AOP | `postProcessAfterInitialization` | 切面不生效、代理类型不对 |
-| 声明式事务 | `TransactionInterceptor` | 抛异常未回滚、事务范围超出预期 |
+后者说明 Bean 还没被后处理器处理。
 
-三条线的共同前提是：Spring 6 起要求 JDK 17，`javax.*` 全部换成 `jakarta.*`（Spring Boot 3 对应）。在老项目里混用两套命名空间，会得到「类找不到」而不是配置错误。
+`@PostConstruct` 里拿不到别的 Bean，则是依赖顺序问题。
 
-## 一、IoC 容器
+这些症状都落在 `refresh()` 的后半段。
 
-### 接口分层
+顺着单例创建的顺序看一遍，能分清容器手里拿的是 Bean 定义、原始对象还是代理。
+
+还有一条前提：Spring 6 起要求 JDK 17。
+
+`javax.*` 全部换成 `jakarta.*`（Spring Boot 3 对应）。
+
+老项目里混用两套命名空间，报的是「类找不到」，不会提示配置错误。
+
+## refresh() 里单例是在哪一步造出来的
 
 `BeanFactory` 是最小契约，只负责拿 Bean：
 
@@ -57,11 +60,20 @@ public interface ApplicationContext extends EnvironmentCapable, ListableBeanFact
 }
 ```
 
-区别在于 `BeanFactory` 是懒加载的，`ApplicationContext` 在 `refresh()` 结束时会把所有单例都建出来。启动慢、启动即报错，都来自这一点。
+区别在于 `BeanFactory` 是懒加载的。
 
-### refresh() 的十二步
+`ApplicationContext` 在 `refresh()` 结束时会把所有单例都建出来。
 
-这段代码在 `AbstractApplicationContext`，不在 `AnnotationConfigApplicationContext`——后者只负责注册 `AnnotatedBeanDefinitionReader` 和 `ClassPathBeanDefinitionScanner`，刷新逻辑由父类完成：
+启动慢、启动即报错，都来自这一点。
+
+这段代码在 `AbstractApplicationContext`，不在 `AnnotationConfigApplicationContext`。
+
+后者只负责注册两个类：
+
+- `AnnotatedBeanDefinitionReader`
+- `ClassPathBeanDefinitionScanner`
+
+刷新逻辑由父类完成：
 
 ```java
 public void refresh() throws BeansException, IllegalStateException {
@@ -93,7 +105,15 @@ public void refresh() throws BeansException, IllegalStateException {
 - 第 5 步在第 6 步之前。`BeanFactoryPostProcessor` 改的是 Bean 定义（元数据），此时还没有任何业务 Bean 实例。
 - 第 11 步才开始造对象。所有 `@Autowired` 的注入、`@PostConstruct` 的回调、AOP 代理的织入，都发生在这一次调用里。
 
-### 三个扩展点
+`ApplicationListener` 监听容器事件。
+
+`ContextRefreshedEvent` 在第 12 步发出，此时所有单例可用。
+
+扩展点有三个：
+
+- `BeanFactoryPostProcessor`
+- `BeanPostProcessor`
+- `ApplicationListener`
 
 ```java
 public interface BeanFactoryPostProcessor {
@@ -114,15 +134,27 @@ public interface BeanPostProcessor {
 }
 ```
 
-`ApplicationListener` 监听容器事件，`ContextRefreshedEvent` 在第 12 步发出，此时所有单例可用。
+自定义 `BeanPostProcessor` 时要注意：它本身会被提前实例化。
 
-自定义 `BeanPostProcessor` 时要注意：它本身会被提前实例化，如果它依赖别的 Bean，那个 Bean 也会被提前创建，可能绕过某些后处理。
+如果它依赖别的 Bean，那个 Bean 也会被提前创建，可能绕过某些后处理。
 
-### 注解的解析路径
+`@Component` 的扫描从 `ClassPathBeanDefinitionScanner` 开始。
 
-`@Component` 一类注解的处理链条是：`ClassPathBeanDefinitionScanner` 扫描 → `ClassPathScanningCandidateComponentProvider` 按 `@Component` 及其派生注解匹配 → 生成 `BeanDefinition` 注册进容器。`@Configuration` 由 `ConfigurationClassPostProcessor` 处理（它本身是 `BeanFactoryPostProcessor`，在第 5 步生效），`@Autowired` 由 `AutowiredAnnotationBeanPostProcessor` 处理。
+`ClassPathScanningCandidateComponentProvider` 按 `@Component` 及其派生注解匹配。
 
-后者的声明在 5.3 之后变了，`InstantiationAwareBeanPostProcessorAdapter` 已废弃并在 6.0 移除：
+匹配结果生成 `BeanDefinition`，注册进容器。
+
+`@Configuration` 由 `ConfigurationClassPostProcessor` 处理。
+
+它本身是 `BeanFactoryPostProcessor`，在第 5 步生效。
+
+`@Autowired` 由 `AutowiredAnnotationBeanPostProcessor` 处理。
+
+它的声明在 5.3 之后变了。
+
+`InstantiationAwareBeanPostProcessorAdapter` 已废弃。
+
+这个适配器在 6.0 移除：
 
 ```java
 public class AutowiredAnnotationBeanPostProcessor
@@ -144,7 +176,7 @@ public class AutowiredAnnotationBeanPostProcessor
 }
 ```
 
-### Bean 的生命周期
+## Bean 从实例化到销毁的回调顺序
 
 `doCreateBean` 把造对象拆成三段：
 
@@ -161,20 +193,24 @@ protected Object doCreateBean(String beanName, RootBeanDefinition mbd, @Nullable
 }
 ```
 
-`initializeBean` 内部的顺序是固定的：
+`initializeBean` 内部的顺序固定：
 
 1. `BeanNameAware` / `BeanClassLoaderAware` / `BeanFactoryAware` 等 `*Aware` 回调
 2. 所有 `BeanPostProcessor.postProcessBeforeInitialization`
 3. `@PostConstruct` → `InitializingBean.afterPropertiesSet()` → `init-method`
-4. 所有 `BeanPostProcessor.postProcessAfterInitialization`（**AOP 代理在这一步生成**）
+4. 所有 `BeanPostProcessor.postProcessAfterInitialization`（AOP 代理在这一步生成）
 
-销毁时依次走 `@PreDestroy`、`DisposableBean.destroy()`、`destroy-method`。
+销毁时依次走 `@PreDestroy`。
 
-## 二、AOP
+然后是 `DisposableBean.destroy()` 和 `destroy-method`。
 
-### 代理是在初始化之后才生成的
+## 代理为什么在初始化之后才生成
 
-常见误解是「实例化之后、初始化之前就套上代理」。实际顺序由 `AbstractAutoProxyCreator` 决定，它实现的是 `postProcessAfterInitialization`：
+常见误解是「实例化之后、初始化之前就套上代理」。
+
+实际顺序由 `AbstractAutoProxyCreator` 决定。
+
+它实现的是 `postProcessAfterInitialization`：
 
 ```java
 public abstract class AbstractAutoProxyCreator extends ProxyProcessorSupport
@@ -208,7 +244,7 @@ public abstract class AbstractAutoProxyCreator extends ProxyProcessorSupport
 
 由此得到两个推论：
 
-- `@PostConstruct` 里执行的方法走的是原始对象，此时还没有代理，所以方法内部的 self-invocation 不可能被切面拦到。
+- `@PostConstruct` 里执行的方法走的是原始对象，此时还没有代理，方法内部的 self-invocation 不可能被切面拦到。
 - 返回给容器的是代理对象，之后注入到别处的都是代理；但 Bean 内部的 `this` 始终指向原始对象。
 
 ### JDK 动态代理与 CGLIB
@@ -220,11 +256,25 @@ public abstract class AbstractAutoProxyCreator extends ProxyProcessorSupport
 | 目标类实现了接口 | `JdkDynamicAopProxy` | 只能按接口调用，注入时用接口类型 |
 | 无接口 | `CglibAopProxy` | 不能代理 final 类和 final 方法 |
 
-Spring Boot 2.x 起 `spring.aop.proxy-target-class` 默认为 `true`，即无脑用 CGLIB，所以「按接口注入」在 Boot 项目里通常不再必要。CGLIB 已被重打包进 `spring-core`（`org.springframework.cglib`），不需要额外引入 `cglib` 依赖——显式加反而可能撞上 JDK 版本不兼容的旧版本。
+Spring Boot 2.x 起 `spring.aop.proxy-target-class` 默认为 `true`。
 
-### 代理对象与自调用
+也就是说，无脑用 CGLIB。
 
-`JdkDynamicAopProxy.invoke` 会取出该方法的拦截器链，空链直接反射调用，非空则走 `ReflectiveMethodInvocation.proceed()`：
+所以「按接口注入」在 Boot 项目里通常不再必要。
+
+CGLIB 已被重打包进 `spring-core`（`org.springframework.cglib`）。
+
+不需要额外引入 `cglib` 依赖。
+
+显式加反而可能撞上 JDK 版本不兼容的旧版本。
+
+## 自调用绕不过代理的原因
+
+`JdkDynamicAopProxy.invoke` 会取出该方法的拦截器链。
+
+空链直接反射调用。
+
+非空则走 `ReflectiveMethodInvocation.proceed()`：
 
 ```java
 List<Object> chain = this.advised.getInterceptorsAndDynamicInterceptionAdvice(method, targetClass);
@@ -236,13 +286,21 @@ if (chain.isEmpty()) {
 }
 ```
 
-这就是自调用失效的机制来源：`this.method()` 不经过 `proxy.invoke`，链根本不会被取出来。要绕开，注入自身代理、用 `AopContext.currentProxy()`（需 `exposeProxy=true`），或把方法拆到另一个 Bean。
+这就是自调用失效的机制来源。
 
-## 三、声明式事务
+`this.method()` 不经过 `proxy.invoke`，链根本不会被取出来。
 
-### 组装方式
+要绕开有三条路：
 
-`@EnableTransactionManagement` 导入 `ProxyTransactionManagementConfiguration`，它产出三样东西：
+- 注入自身代理
+- 用 `AopContext.currentProxy()`（需 `exposeProxy=true`）
+- 把方法拆到另一个 Bean
+
+## 声明式事务也挂在这条代理链上
+
+`@EnableTransactionManagement` 导入 `ProxyTransactionManagementConfiguration`。
+
+它产出三样东西：
 
 ```java
 @Bean(name = TransactionManagementConfigUtils.TRANSACTION_ADVISOR_BEAN_NAME)
@@ -272,18 +330,28 @@ protected Object invokeWithinTransaction(Method method, @Nullable Class<?> targe
 }
 ```
 
-### 事务不生效的条件
+事务拦截器和普通切面走的是同一条代理链。
 
-| 场景 | 原因 |
-|---|---|
-| 同类内部调用 | 不经过代理，拦截器链不执行 |
-| 方法为 private 或 final | 代理无法覆盖，CGLIB 也无法重写 final |
-| 异常被 try-catch 吞掉 | 拦截器看不到异常，按正常返回提交 |
-| 抛出受检异常 | 默认只对 `RuntimeException` 和 `Error` 回滚 |
+我排查这类问题时，先确认调用有没有经过代理，再核对异常类型。
 
-第四点要 `@Transactional(rollbackFor = Exception.class)` 显式声明。另外 `propagation = REQUIRES_NEW` 会真的开新连接，在已有事务里调用要留意连接池耗尽。
+链没被触发，事务注解写得再全也没有执行机会。
 
-## 四、Spring MVC 请求链路
+## 哪些写法会让事务拦截器看不到
+
+拦截器链是否执行、异常是否传得回来，决定了下面四类场景：
+
+- 同类内部调用：不经过代理，拦截器链不执行
+- 方法为 private 或 final：代理无法覆盖，CGLIB 也无法重写 final
+- 异常被 try-catch 吞掉：拦截器看不到异常，按正常返回提交
+- 抛出受检异常：默认只对 `RuntimeException` 和 `Error` 回滚
+
+受检异常要 `@Transactional(rollbackFor = Exception.class)` 显式声明。
+
+另外 `propagation = REQUIRES_NEW` 会真的开新连接。
+
+在已有事务里调用要留意连接池耗尽。
+
+## 一次请求进到 DispatcherServlet 之后
 
 `DispatcherServlet.doDispatch` 的主干只有四步：
 
@@ -296,11 +364,29 @@ protected void doDispatch(HttpServletRequest request, HttpServletResponse respon
 }
 ```
 
-- `HandlerMapping` 负责 URL → 处理器，`RequestMappingHandlerMapping` 处理注解式 Controller
-- `HandlerAdapter` 负责调用方式的差异，`RequestMappingHandlerAdapter` 里跑参数解析（`HandlerMethodArgumentResolver`）和返回值处理（`HandlerMethodReturnValueHandler`）
-- `ViewResolver` 只在返回视图名时参与；`@ResponseBody` 走 `HttpMessageConverter`，不经过视图解析
+`HandlerMapping` 把 URL 映到处理器。
 
-第 4 步之前还会执行 `HandlerInterceptor` 的 `preHandle` / `postHandle` / `afterCompletion`，异常最终落到 `HandlerExceptionResolver`，`@ControllerAdvice` 的 `@ExceptionHandler` 就在这一环被调用。
+`RequestMappingHandlerMapping` 处理注解式 Controller。
+
+`HandlerAdapter` 抹平调用方式的差异。
+
+参数解析和返回值处理都在 `RequestMappingHandlerAdapter` 里。
+
+两者分别由 `HandlerMethodArgumentResolver` 和 `HandlerMethodReturnValueHandler` 完成。
+
+`ViewResolver` 只在返回视图名时参与。
+
+`@ResponseBody` 走 `HttpMessageConverter`，不经过视图解析。
+
+第 4 步之前还会执行 `HandlerInterceptor` 的三个回调：
+
+- `preHandle`
+- `postHandle`
+- `afterCompletion`
+
+异常最终落到 `HandlerExceptionResolver`。
+
+`@ControllerAdvice` 的 `@ExceptionHandler` 就在这一环被调用。
 
 ## 相关阅读
 
@@ -308,4 +394,3 @@ protected void doDispatch(HttpServletRequest request, HttpServletResponse respon
 - [JNA：Java 调用原生库的实践](/backend/jna)：需要调原生库时的 JNI/JNA 选择
 - [Redis 原理与高可用方案](/backend/redis)：Spring 缓存抽象背后的数据结构
 - [Netty 的事件循环、Pipeline 与零拷贝](/backend/netty)：Reactor 模型在 Netty 里的落地
-

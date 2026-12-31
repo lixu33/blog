@@ -3,7 +3,7 @@ isTimeLine: true
 title: Caddy 入门：自动 HTTPS 与反向代理
 description: Caddy v2 的安装、Caddyfile 基本语法与反向代理配置。重点说明自动 HTTPS 的触发条件、为什么不需要写 tls 指令、rate_limit 为什么会在启动时报错，以及 validate/reload 的正确用法。
 date: 2024-05-15
-updated: 2026-10-31
+updated: 2026-12-30
 tags:
 - Web服务器
 - Caddy
@@ -25,17 +25,17 @@ Caddy 默认会自动申请和续期证书，域名配好就能用。前提是 8
 
 ## Caddy 与其他 Web 服务器的差别在哪
 
-Caddy 用 Go 编写，和 Nginx/Apache 最大的区别是**默认行为**：
+Caddy 用 Go 编写，和 Nginx/Apache 最大的区别是**默认行为**。
 
 - 域名配置好后自动申请并续期证书，不需要额外写任何 TLS 指令
 - 配置文件是 Caddyfile（也有 JSON 原生格式），几十行就能表达常见需求
-- 单个二进制，插件在编译时选定（这点和 Nginx 的模块化思路不同，会带来「指令存在但不可用」的问题，见 6.3）
+- 单个二进制，插件在编译时选定（这点和 Nginx 的模块化思路不同，会带来「指令存在但不可用」的问题，见「查当前二进制支持哪些指令」）
 
 代价：插件必须自定义编译，`xcaddy build` 是常用操作。
 
-## 一、安装
+## 安装
 
-**Debian/Ubuntu（官方源，推荐）**
+Debian/Ubuntu 推荐用官方源安装。
 
 ```bash
 sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
@@ -45,13 +45,13 @@ sudo apt update
 sudo apt install caddy
 ```
 
-**macOS**
+macOS 用 `brew` 安装。
 
 ```bash
 brew install caddy
 ```
 
-**从源码构建（需要额外插件时）**
+需要额外插件时从源码构建。
 
 ```bash
 go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
@@ -59,9 +59,9 @@ go install github.com/caddyserver/caddy/v2/cmd/caddy@latest
 xcaddy build --with github.com/caddyserver/ratelimit
 ```
 
-注意 `go get` 的旧写法在 Go 1.17 之后不再用于安装可执行文件，`go install ...@version` 才是当前方式。
+注意 `go get` 的旧写法在 Go 1.17 之后不再用于安装可执行文件。`go install ...@version` 才是现在的安装方式。
 
-## 二、Caddyfile 最小示例
+## Caddyfile 最小示例
 
 ```caddyfile
 example.com {
@@ -74,15 +74,15 @@ example.com {
 
 `*` 在这里表示「匹配所有请求」，是路径匹配器，不是通配域名。
 
-## 三、自动 HTTPS：什么时候会触发
+## 自动 HTTPS：什么时候会触发
 
-**不需要写 `tls` 指令。** 只要 Caddyfile 里出现的是一个域名（且 80/443 可从公网访问），Caddy 就会：
+不需要写 `tls` 指令。只要 Caddyfile 里出现的是一个域名（且 80/443 可从公网访问），Caddy 就会自动申请并续期证书。
 
 1. 向 Let's Encrypt 或 ZeroSSL 申请证书（ACME）
 2. 自动完成 HTTP-01 或 TLS-ALPN-01 校验
 3. 到期前自动续期
 
-常见导致自动 HTTPS 失败的情况：
+自动 HTTPS 失败大多来自这几种情况。
 
 | 现象 | 原因 |
 |---|---|
@@ -90,7 +90,7 @@ example.com {
 | 申请成功但浏览器报证书错误 | 域名解析没指向本机，或中间有 CDN 回源配置错误 |
 | 内网域名申请失败 | 内网域名无法完成 ACME 校验，需要 DNS-01 挑战或自签证书 |
 
-自定义证书（内网、已有证书）才需要 `tls`：
+自定义证书（内网、已有证书）才需要 `tls`。
 
 ```caddyfile
 internal.example.com {
@@ -100,7 +100,7 @@ internal.example.com {
 }
 ```
 
-本地/内网想用 Caddy 自签：
+本地/内网想用 Caddy 自签也可以。
 
 ```caddyfile
 {
@@ -108,7 +108,7 @@ internal.example.com {
 }
 ```
 
-## 四、反向代理
+## 反向代理
 
 ```caddyfile
 example.com {
@@ -116,7 +116,7 @@ example.com {
 }
 ```
 
-多后端 + 负载均衡策略：
+多后端 + 负载均衡策略可以这样配。
 
 ```caddyfile
 example.com {
@@ -134,9 +134,9 @@ example.com {
 - WebSocket 自动支持，无需 `Upgrade` 头处理
 - 上游是 HTTPS 时用 `reverse_proxy https://backend:8443`，自签证书加 `transport http { tls_insecure_skip_verify }`（仅测试环境）
 
-## 五、路由与中间件
+## 路由与中间件
 
-Caddy 的指令按固定顺序执行（`encode` → `reverse_proxy` 等有内建顺序），要强制自定义顺序时用 `route`：
+Caddy 的指令按固定顺序执行（`encode` → `reverse_proxy` 等有内建顺序），要强制自定义顺序时用 `route`。
 
 ```caddyfile
 example.com {
@@ -150,9 +150,9 @@ example.com {
 }
 ```
 
-### 5.1 压缩
+### 压缩
 
-`gzip` 指令在 v2 里已被 `encode` 取代：
+`gzip` 指令在 v2 里已被 `encode` 取代。
 
 ```caddyfile
 example.com {
@@ -162,7 +162,7 @@ example.com {
 }
 ```
 
-### 5.2 常见中间件
+### 常见中间件
 
 ```caddyfile
 example.com {
@@ -190,19 +190,19 @@ example.com {
 }
 ```
 
-### 5.3 `rate_limit` 不是内置指令
+### `rate_limit` 不是内置指令
 
-直接写 `rate_limit` 会得到：
+直接写 `rate_limit` 会报错。
 
 ```
 Error: adapting config using caddyfile: unrecognized directive: rate_limit
 ```
 
-它来自第三方插件 `github.com/mholt/caddy-ratelimit`，必须用 `xcaddy build --with github.com/mholt/caddy-ratelimit` 重新编译。这是「教程能跑、我的机器报错」最常见的原因——Caddy 的指令集取决于编译时选了哪些模块，`caddy list-modules` 可以列出当前二进制实际有什么。
+它来自第三方插件 `github.com/mholt/caddy-ratelimit`，得用 `xcaddy build --with github.com/mholt/caddy-ratelimit` 重新编译才能用。这是「教程能跑、我的机器报错」最常见的原因。Caddy 的指令集取决于编译时选了哪些模块，`caddy list-modules` 可以列出当前二进制实际有什么。
 
-## 六、运维要点
+## 运维要点
 
-### 6.1 先验证再重载
+### 先验证再重载
 
 ```bash
 caddy validate --config /etc/caddy/Caddyfile   # 只校验，不生效
@@ -211,13 +211,13 @@ sudo systemctl reload caddy                    # 平滑重载，不断连接
 
 修改配置后直接 `restart` 会中断连接；`reload` 是零停机的方式。`validate` 能在重载前抓出语法错误，避免服务起不来。
 
-### 6.2 格式化
+### 格式化
 
 ```bash
 caddy fmt --overwrite /etc/caddy/Caddyfile
 ```
 
-### 6.3 查当前二进制支持哪些指令
+### 查当前二进制支持哪些指令
 
 ```bash
 caddy list-modules | grep -i ratelimit
@@ -225,9 +225,9 @@ caddy list-modules | grep -i ratelimit
 
 排查「指令不认」时，先确认模块是否存在，再怀疑语法。
 
-### 6.4 管理 API
+### 管理 API
 
-Caddy 在 `localhost:2019` 暴露配置 API，`caddy reload` 实际就是向它 POST 配置：
+Caddy 在 `localhost:2019` 暴露配置 API，`caddy reload` 实际就是向它 POST 配置。
 
 ```bash
 curl localhost:2019/config/          # 查看当前生效配置
@@ -236,12 +236,12 @@ curl localhost:2019/metrics          # Prometheus 指标
 
 这条路径也是容器化部署时做动态配置的入口。
 
-## 七、典型用法
+## 典型用法
 
-- **静态站点 / 博客**：`root` + `file_server`，证书全自动
-- **反向代理**：把内网服务（面板、API、数据库管理界面）暴露到域名，省掉单独的 Nginx
-- **本地开发**：`caddy file-server --browse` 一行起服务，或 `caddy reverse-proxy --from :80 --to :3000`
-- **多站点共存**：多个域名块写在同一 Caddyfile，证书各自独立申请
+- 静态站点 / 博客：`root` + `file_server`，证书全自动
+- 反向代理：把内网服务（面板、API、数据库管理界面）暴露到域名，省掉单独的 Nginx
+- 本地开发：`caddy file-server --browse` 一行起服务，或 `caddy reverse-proxy --from :80 --to :3000`
+- 多站点共存：多个域名块写在同一 Caddyfile，证书各自独立申请
 
 ## 相关阅读
 

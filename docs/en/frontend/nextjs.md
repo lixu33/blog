@@ -1,10 +1,10 @@
 ---
 isTimeLine: true
 sticky: 1
-title: Getting Started with Full-Stack Next.js Apps
-description: "Build a Dashboard with App Router: directory conventions, nested layouts, Tailwind v4 integration, Server Component data fetching and caching, Route Handler APIs, and the three boundary files: error, not-found, and loading."
+title: Getting Started with Next.js Full-Stack Apps
+description: "Build a Dashboard with the App Router: directory conventions, nested layouts, Tailwind v4 integration, Server Component data fetching and caching, Route Handler write endpoints, and the three boundary files: error, not-found, and loading."
 date: 2024-05-13
-updated: 2026-10-31
+updated: 2026-12-30
 author: 烟霞不系舟
 lang: zh-CN
 categories:
@@ -18,38 +18,47 @@ tags:
 head:
 - - meta
   - name: keywords
-    content: Next.js,App Router,Server Component,Route Handler,Tailwind CSS v4,Data Fetching,Cache
+    content: Next.js,App Router,Server Component,Route Handler,Tailwind CSS v4,Data Acquisition,Caching
 - - meta
   - property: og:type
     content: article
 - - meta
   - property: og:title
-    content: Next.js - Building a Full-Stack App from Scratch
+    content: Next.js - Build a Full-Stack App from Scratch
 - - meta
   - property: og:description
-    content: "Build a Dashboard with App Router: directory conventions, nested layouts, Tailwind v4, Server Component data fetching, Route Handlers, and three types of boundary files."
-translatedFrom: 8253288268121ca9
+    content: "Build a Dashboard with the App Router: directory conventions, nested layouts, Tailwind v4, Server Component data fetching, Route Handlers, and three types of boundary files."
+translatedFrom: da417145a9a57489
 ---
-# Getting Started with Full-Stack Next.js Applications
+# Getting Started with Next.js Full-Stack Apps
 
-Copying `getServerSideProps` from old tutorials straight into the `app/` directory will throw an error immediately, and the API routes in `pages/api` won't be loaded in an App Router project either—these are the first two things you'll run into when switching from the Pages Router.
+Copying `getServerSideProps` from old tutorials into the `app/` directory will immediately throw an error.
 
-The following walks through building a Dashboard project in order: initialization and directory conventions, routing and layouts, styles and assets, data fetching and caching, writing API routes, and error boundaries. Each section notes how it maps to the Pages Router approach.
+API routes in `pages/api` won't be loaded in an App Router project either.
 
-## First, Distinguish the Two Routers
+These are the first two things you'll run into when switching from Pages Router.
 
-| Item | App Router (`app/`) | Pages Router (`pages/`) |
-|---|---|---|
-| Page file | `page.tsx` | `index.tsx` / `[id].tsx` |
-| Layout | `layout.tsx`, nestable | `_app.tsx`, one global layout |
-| Data fetching | `async` + `fetch` inside components | `getStaticProps` / `getServerSideProps` |
-| API routes | `route.ts` exports `GET`/`POST` | `api/*.js` exports a default handler |
+## Understand the two routers first
 
-The two can coexist, but new projects should only create `app/`. Paths with the same name under `app/` and `pages/` will conflict if both exist; delete `pages/` after migration is complete.
+Page files are `page.tsx`; in Pages Router, they're `index.tsx` or `[id].tsx`.
 
-## 1. Initialization
+Layouts use `layout.tsx` and can be nested; Pages Router only has a single global `_app.tsx`.
 
-Next.js 16 requires Node 20.9 or later; check your version first:
+Data fetching relies on `async` and `fetch` inside components.
+
+The old approach is `getStaticProps` and `getServerSideProps`.
+
+API endpoints are written in `route.ts` by exporting `GET` and `POST`.
+
+The old approach is `api/*.js` exporting a default handler.
+
+The two can coexist, but new projects should only create `app/`.
+
+If the same path exists under both `app/` and `pages/`, they will conflict. Delete `pages/` after migration is complete.
+
+## Check the Node version before initializing
+
+Next.js 16 requires Node 20.9 or higher, so verify the version first.
 
 ```bash
 node -v
@@ -57,11 +66,15 @@ npx create-next-app@latest nextjs-dashboard --use-npm \
   --example "https://github.com/vercel/next-learn/tree/main/dashboard/starter-example"
 ```
 
-Note that the command is one line; to wrap it, add a backslash. A plain line break will be split by the shell into two commands.
+The command is a single line. Add a backslash when breaking it, or a direct line break will cause the shell to split it into two commands.
 
-`create-next-app` will ask whether to use TypeScript, Tailwind, a `src/` directory, App Router, and Turbopack. This starter already has TypeScript and App Router preset, so just accept the defaults during the prompts.
+`create-next-app` asks whether to use TypeScript, Tailwind, and a `src/` directory.
 
-## 2. Directory Structure
+It also asks whether to enable App Router and Turbopack.
+
+This starter already includes TypeScript and App Router preconfigured, so choose the defaults during the prompts.
+
+## Which files in the directory become routes
 
 ```
 ├── app
@@ -77,16 +90,31 @@ Note that the command is one line; to wrap it, add a backslash. A plain line bre
 └── postcss.config.mjs
 ```
 
-- `app/`: route segments and components. `lib/` holds data queries and utility functions, `ui/` holds presentational components; these two directories do not add routes.
-- `public/`: static assets, referenced from the root path; `/hero.png` maps to `public/hero.png`.
-- `scripts/`: data seeding scripts, run via the `seed` command in `package.json`.
-- `next.config.ts`: configuration file. Since Next.js 15, the scaffold generates the TS version by default; `next.config.js` is still compatible.
+`app/` holds route segments and components, `lib/` holds data queries and utility functions, and `ui/` holds presentational components.
 
-**Only `page.tsx` and `route.ts` generate accessible routes**; other files (components, utility functions, `layout.tsx`) placed in `app/` are not exposed as URLs.
+`lib/` and `ui/` don't add routes.
 
-## 3. Routing and Layouts
+`public/` holds static assets, referenced from the root path: `/hero.png` corresponds to `public/hero.png`.
 
-Folder names are path segments; `app/dashboard/invoices/page.tsx` maps to `/dashboard/invoices`. `layout.tsx` wraps all child routes at the same segment and below, and **stays mounted during navigation without re-rendering**, preserving state and scroll position.
+`scripts/` contains data initialization scripts, executed via the `seed` command in `package.json`.
+
+`next.config.ts` is the configuration file. Starting with Next.js 15, the scaffold generates the TS version by default.
+
+`next.config.js` is still compatible.
+
+Only `page.tsx` and `route.ts` generate accessible routes.
+
+Components, utility functions, and `layout.tsx` placed in `app/` won't be exposed as URLs.
+
+## How folders become routes
+
+Folder names are the path segments in the URL.
+
+`app/dashboard/invoices/page.tsx` maps to `/dashboard/invoices`.
+
+`layout.tsx` wraps that segment and all child routes beneath it.
+
+During navigation, layouts stay mounted and don't re-render, preserving state and scroll position.
 
 ```tsx
 // app/dashboard/layout.tsx
@@ -102,15 +130,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 }
 ```
 
-A few conventions:
+The root layout `app/layout.tsx` must contain `<html>` and `<body>`, and there can only be one.
 
-- The root layout `app/layout.tsx` must contain `<html>` and `<body>`, and there can be only one.
-- Layouts are nested; child layouts render in the parent layout's `children` position.
-- A parenthesized directory like `(overview)` is a route group; it does not affect the URL and is only used to share layouts.
+Layouts are nested, and child layouts render in the parent layout's `children` position.
 
-### 3.1 Dynamic Segments and params
+Directories in parentheses, like `(overview)`, are route groups. They don't affect the URL and are only used to share layouts.
 
-`app/dashboard/invoices/[id]/page.tsx` matches `/dashboard/invoices/123`. **Since Next.js 15, `params` and `searchParams` are Promises and must be `await`ed**; destructuring them directly gives you a Promise, not the value:
+### Dynamic segments and params
+
+`app/dashboard/invoices/[id]/page.tsx` matches `/dashboard/invoices/123`.
+
+Starting with Next.js 15, `params` and `searchParams` are Promises and must be `await`ed.
+
+Destructuring them directly gives you a Promise, not the value.
 
 ```tsx
 export default async function Page({
@@ -123,11 +155,15 @@ export default async function Page({
 }
 ```
 
-Use `[...slug]` to catch all subsequent segments, and `[[...slug]]` for an optional catch-all segment.
+Use `[...slug]` to catch all remaining segments and `[[...slug]]` for optional segments.
 
-## 4. Styling: Tailwind CSS
+## Tailwind is now just one import line
 
-The scaffold now installs Tailwind v4. **The three `@tailwind base/components/utilities` directives are gone**, and `tailwind.config.js` is no longer generated by default; instead, you use a single import in CSS:
+The scaffold now installs Tailwind v4.
+
+It no longer has the three `@tailwind base/components/utilities` directives.
+
+By default, it also doesn't generate `tailwind.config.js`; instead, it uses a one-line import in CSS.
 
 ```css
 /* app/ui/global.css */
@@ -138,9 +174,11 @@ The scaffold now installs Tailwind v4. **The three `@tailwind base/components/ut
 }
 ```
 
-Hook `@tailwindcss/postcss` into `postcss.config.mjs`; that's the entire setup. If you keep the v3 approach (`@tailwind` directives + `content` config), styles will not be generated under v4.
+Mount `@tailwindcss/postcss` in `postcss.config.mjs`, and that's the entire integration.
 
-Import global styles in the root layout:
+If you keep using the v3 style, with `@tailwind` directives and a `content` configuration, styles won't be generated under v4.
+
+Import the global styles in the root layout.
 
 ```tsx
 import '@/app/ui/global.css';
@@ -158,11 +196,15 @@ export default function RootLayout({
 }
 ```
 
-After that, compose class names directly in components, e.g. `<h1 className="text-blue-500">`. For conditional class names, prefer `clsx` or template string concatenation rather than manually adding strings.
+After that, combine classes directly in components, for example `<h1 className="text-blue-500">`.
 
-## 5. Fonts and Images
+For conditional class names, I use `clsx` or template string concatenation rather than manually adding strings.
 
-`next/font` downloads font files at build time and self-hosts them, eliminating requests to external domains while automatically generating `size-adjust` to reduce layout shift:
+## Let Next handle fonts and images
+
+`next/font` downloads and self-hosts font files at build time, eliminating requests to external domains.
+
+It also automatically generates `size-adjust` to reduce layout shift.
 
 ```tsx
 // app/ui/fonts.ts
@@ -172,7 +214,7 @@ export const inter = Inter({ subsets: ['latin'] });
 export const lusitana = Lusitana({ weight: ['400', '700'], subsets: ['latin'] });
 ```
 
-Apply it in the root layout:
+Use `inter` in the root layout.
 
 ```tsx
 import { inter } from '@/app/ui/fonts';
@@ -180,9 +222,11 @@ import { inter } from '@/app/ui/fonts';
 <body className={`${inter.className} antialiased`}>{children}</body>
 ```
 
-Chinese fonts are usually too large; `next/font/google` is slow to download and its subsets are incomplete. For Chinese projects, a more practical approach is to use `next/font/local` pointing to `woff2` files under `public/fonts`.
+Chinese fonts are usually too large, and `next/font/google` is slow to download and doesn't have complete subsets.
 
-`next/image` provides size optimization, lazy loading, and format conversion:
+For Chinese projects, the more practical approach is to use `next/font/local`, pointing to `woff2` files under `public/fonts`.
+
+`next/image` provides size optimization, lazy loading, and format conversion.
 
 ```tsx
 import Image from 'next/image';
@@ -196,11 +240,15 @@ import Image from 'next/image';
 />
 ```
 
-You must provide `width`/`height` (or use `fill` with a positioned parent element), otherwise it will report missing dimensions. For remote images, declare the domain in `images.remotePatterns` in `next.config.ts`; undeclared domains will throw an error rather than silently degrade.
+You must provide `width`/`height`, or use `fill` with a positioned parent element; otherwise, it will report missing dimensions.
 
-## 6. Navigation and Streaming Rendering
+Remote images require declaring their domains in `images.remotePatterns` in `next.config.ts`.
 
-When in the viewport, `<Link>` prefetches the target route's code and RSC payload, so navigation does not require a full-page refresh:
+Undeclared domains will throw an error directly rather than silently falling back.
+
+## Navigation without full page refresh, and slow data that doesn't block the page
+
+`<Link>` prefetches the target route's code and RSC payload when in the viewport, so navigation doesn't require a full page refresh.
 
 ```tsx
 import Link from 'next/link';
@@ -210,16 +258,17 @@ import Link from 'next/link';
 ))}
 ```
 
-To highlight the current item, compare with `usePathname()` in a client component; `Link` itself does not provide active-state styles.
+To highlight the current item, compare with `usePathname()` in a client component.
 
-### 6.1 Chunked Loading
+`Link` itself doesn't provide active styles.
 
-Slow data should not block the entire page. Two approaches:
+### Chunked loading
 
-| Approach | Use case |
-|---|---|
-| `loading.tsx` | Skeleton for the initial load of an entire route segment |
-| `<Suspense fallback>` | Local skeleton for a specific async component within a page |
+Slow data shouldn't block the entire page.
+
+Use `loading.tsx` to show a skeleton for the initial load of an entire route segment.
+
+If an async component within a page needs a local skeleton, use `<Suspense fallback>`.
 
 ```tsx
 import { Suspense } from 'react';
@@ -232,11 +281,15 @@ import { Suspense } from 'react';
 </div>
 ```
 
-Components inside a `<Suspense>` boundary stream independently, while the rest renders as soon as it is ready. `loading.tsx` is essentially a Suspense wrapper around the entire segment; the two can be used together.
+Components inside a `<Suspense>` boundary stream independently, while the rest renders as soon as it's ready.
 
-## 7. Search and Pagination
+`loading.tsx` is essentially wrapping the entire segment in Suspense, and the two can be used together.
 
-In the App Router, search and pagination state lives in the URL, is read via `searchParams`, and results are rendered on the server, so links can be shared directly:
+## Put search and pagination state in the URL
+
+Keep search and pagination state in the URL and read it with `searchParams`.
+
+Results render on the server, and links can be shared directly.
 
 ```tsx
 export default async function Page({
@@ -250,15 +303,27 @@ export default async function Page({
 }
 ```
 
-- For the input field, use `useSearchParams()` + `useRouter().replace()` to update the URL, with a 300ms debounce to avoid sending a request on every keystroke.
-- In pagination links, merge `page` into the query object before passing it to `href`, and carry over the other query parameters unchanged.
-- Reuse the data query function so pagination and search go through the same path, and query the total count separately with `COUNT`.
+The input uses `useSearchParams()` and `useRouter().replace()` to update the URL.
 
-The `key` in `<Suspense key={query + currentPage}>` must change with the query conditions; otherwise, the old component's state will be reused when switching.
+Add a 300ms debounce to avoid sending a request on every keystroke.
 
-## 8. Data Fetching
+Pagination links merge `page` into the query object before passing it to `href`.
 
-Server Components can be written directly as `async` and execute on the server, so neither `fetch` calls nor database queries end up in the client bundle:
+Other query parameters must be carried over as-is.
+
+Reuse the data query function so pagination and search follow the same path.
+
+Query the total count separately with `COUNT`.
+
+The `key` in `<Suspense key={query + currentPage}>` must change with the query conditions.
+
+Otherwise, the old component's state will be reused when switching.
+
+## How data is fetched on the server
+
+Write `async` directly in Server Components; they execute on the server.
+
+Neither `fetch` nor database queries end up in the client bundle.
 
 ```tsx
 export default async function Page() {
@@ -267,36 +332,61 @@ export default async function Page() {
 }
 ```
 
-### 8.1 Caching Semantics
+### Caching semantics
 
-Since Next.js 15, `fetch` **does not cache by default**, which is equivalent to `cache: 'no-store'` (v14 and earlier cached aggressively by default — this is the biggest behavioral change after upgrading):
+Starting with Next.js 15, `fetch` is not cached by default, equivalent to `cache: 'no-store'`.
 
-| Requirement | Syntax |
-|---|---|
-| Fetch fresh data on every request | `fetch(url)` or explicitly `cache: 'no-store'` |
-| Revalidate on a timer | `fetch(url, { next: { revalidate: 60 } })` |
-| Fetch once at build time | `export const dynamic = 'force-static'` |
+In v14 and earlier, aggressive caching was the default; this is the biggest behavioral change after upgrading.
 
-To invalidate related pages after a write, call `revalidatePath('/dashboard/invoices')` or `revalidateTag('invoices')`. The former works by path; the latter requires tagging `fetch` with `next: { tags: ['invoices'] }` and then invalidates in bulk by tag.
+To fetch fresh data on every request, use `fetch(url)` or explicitly set `cache: 'no-store'`.
 
-### 8.2 Mapping from the Pages Router
+For periodic revalidation, use `fetch(url, { next: { revalidate: 60 } })`.
 
-| Pages Router | App Router |
-|---|---|
-| `getStaticProps` | `fetch` inside the component + `revalidate` |
-| `getServerSideProps` | `fetch` inside the component, or `cookies()`/`headers()` to switch to dynamic rendering automatically |
-| `getStaticPaths` | `generateStaticParams()` |
-| Fetching data with client-side `useEffect` | Prefer fetching on the server; use `useSWR`/`useQuery` only when interactivity is required |
+To fetch once at build time, write `export const dynamic = 'force-static'`.
 
-`cookies()` and `headers()` are also asynchronous since Next.js 15 and must be `await`ed. Calling them opts the route out of static rendering, which is a common accidental cause of a whole page becoming dynamic.
+To invalidate related pages after a write, call `revalidatePath('/dashboard/invoices')`.
 
-### 8.3 Forms and Writes
+Or call `revalidateTag('invoices')`.
 
-Use Server Actions for create, update, and delete: a function marked with `'use server'` can be passed directly as the handler for `<form action={...}>`, runs on the server, and triggers `revalidatePath` when it completes. This replaces the boilerplate of "create an API route + client-side `fetch`", but it only applies to same-origin form submissions — external callers still need a Route Handler.
+The former invalidates by path; the latter invalidates in bulk by tag.
 
-## 9. Route Handlers
+Before invalidating by tag, attach `next: { tags: ['invoices'] }` to `fetch`.
 
-Put endpoints in `app/api/<path>/route.ts` and export a function named after each HTTP method:
+### How this maps to the Pages Router
+
+`getStaticProps` corresponds to `fetch` inside a component plus `revalidate`.
+
+`getServerSideProps` corresponds to `fetch` inside a component.
+
+You can also use `cookies()` or `headers()`, which automatically switch the route to dynamic rendering.
+
+`getStaticPaths` corresponds to `generateStaticParams()`.
+
+If a client `useEffect` fetches data, prefer moving the fetch to the server.
+
+Use `useSWR` or `useQuery` only when interactivity is needed.
+
+Starting with Next.js 15, `cookies()` and `headers()` are also async and must be `await`ed.
+
+Calling them opts the route out of static rendering.
+
+This is a common accidental cause of making an entire page dynamic.
+
+### Forms and mutations
+
+Use Server Actions for CRUD.
+
+Functions marked with `'use server'` can be used directly as `<form action={...}>` handlers.
+
+They run on the server and trigger `revalidatePath` when complete.
+
+This replaces the boilerplate of "create an API route + client `fetch`".
+
+It only works for same-origin form submissions; external callers still need a Route Handler.
+
+## APIs as route.ts
+
+Place endpoints at `app/api/<path>/route.ts`, exporting a function named after each HTTP method.
 
 ```ts
 // app/api/login/route.ts
@@ -312,19 +402,29 @@ export async function POST(request: Request) {
 }
 ```
 
-Differences from `pages/api`:
+There are several differences from `pages/api`.
 
-- The file must be named `route.ts`, and you export named functions rather than a default handler; the only argument is `request`, and you return the response instead of calling `res.status().json()`
-- No caching by default; to cache a `GET`, add `export const dynamic = 'force-static'`
-- Route segments can be nested; in `app/api/invoices/[id]/route.ts`, `await params` to get the id
+The file must be named `route.ts`, and it exports named functions rather than a default handler.
 
-## 10. Errors and 404
+The only parameter is `request`, and the response is returned via the return value.
 
-| File | Scope |
-|---|---|
-| `error.tsx` | The current segment and its children; must be `'use client'` |
-| `global-error.tsx` | Errors in the root layout itself; must include its own `<html>`/`<body>` |
-| `not-found.tsx` | Triggered by `notFound()` or an unmatched path |
+There is no `res.status().json()`.
+
+Responses are not cached by default; if a `GET` needs caching, add `export const dynamic = 'force-static'`.
+
+Route segments can be nested at multiple levels.
+
+In `app/api/invoices/[id]/route.ts`, you need to `await params` to get the id.
+
+## Which file to use for errors and 404
+
+`error.tsx` handles the current segment and its children and must include `'use client'`.
+
+`global-error.tsx` handles errors in the root layout itself.
+
+It needs its own `<html>` and `<body>`.
+
+`not-found.tsx` is triggered by `notFound()` or an unmatched route.
 
 ```tsx
 'use client';
@@ -345,11 +445,21 @@ export default function Error({
 }
 ```
 
-`error.tsx` can only catch errors thrown while rendering its **child segments**. If the sibling `layout.tsx` throws, you need the level above or `global-error.tsx`. `digest` is a hash of the server-side error; production does not send stack traces to the client, so use this value to correlate with server logs when debugging. When data does not exist, call `notFound()` to navigate to a 404 deliberately — clearer than returning an empty list.
+`error.tsx` can only catch errors thrown while rendering its child segments.
 
-## 11. Metadata
+If a sibling `layout.tsx` throws, rely on the parent level or `global-error.tsx`.
 
-Export a `metadata` object for static metadata. `keywords` is a **string array**, not a comma-separated string:
+`digest` is a hash of the server-side error.
+
+Production does not send stack traces to the client; when debugging, I first match `digest` against the server logs.
+
+When data does not exist, use `notFound()` to explicitly go to 404; this is clearer than returning an empty list.
+
+## Choosing between metadata and generateMetadata
+
+For static metadata, export a `metadata` object.
+
+`keywords` is an array of strings, not a comma-separated string.
 
 ```tsx
 import type { Metadata } from 'next';
@@ -361,7 +471,9 @@ export const metadata: Metadata = {
 };
 ```
 
-When it needs to be generated dynamically from data, switch to `generateMetadata`, which, like the page, can be `async`:
+Use `generateMetadata` when metadata needs to be generated dynamically from data.
+
+Like a page, it can be `async`.
 
 ```tsx
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -371,17 +483,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 ```
 
-You can only use one of `metadata` and `generateMetadata` in the same file. Child segments inherit fields from the parent when they don't declare them, and `title` can be written as `{ template: '%s | Acme', default: 'Acme' }` to add a suffix consistently.
+Only one of `metadata` and `generateMetadata` can be used in the same file.
 
-## Related Reading
+Child segments inherit fields from the parent segment when they do not declare them.
 
-- [TypeScript and ES6 Syntax Essentials](/en/frontend/typeScript): the type system and compiler options
-- [Getting Started with Caddy: Automatic HTTPS and Reverse Proxy](/en/devops/caddy): reverse proxying and HTTPS when you go live
-- [Docker from Beginner to Practice](/en/devops/docker): images and deployment for frontend artifacts
+`title` can be written as `{ template: '%s | Acme', default: 'Acme' }` to add a suffix consistently.
+
+## Related reading
+
+- [TypeScript and ES6 syntax essentials](/en/frontend/typeScript): type system and compiler options
+- [Getting started with Caddy: automatic HTTPS and reverse proxy](/en/devops/caddy): reverse proxy and HTTPS for production
+- [Docker from beginner to practice](/en/devops/docker): images and deployment of frontend artifacts
 
 ## References
 
-- [Next.js Official Docs: App Router](https://nextjs.org/docs/app)
-- [Next.js Data Fetching and Caching](https://nextjs.org/docs/app/getting-started/fetching-data)
+- [Next.js official docs: App Router](https://nextjs.org/docs/app)
+- [Next.js data fetching and caching](https://nextjs.org/docs/app/getting-started/fetching-data)
 - [Next.js Route Handlers](https://nextjs.org/docs/app/api-reference/file-conventions/route)
-- [Tailwind CSS v4 Upgrade Guide](https://tailwindcss.com/docs/upgrade-guide)
+- [Tailwind CSS v4 upgrade guide](https://tailwindcss.com/docs/upgrade-guide)

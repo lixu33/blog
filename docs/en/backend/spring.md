@@ -1,9 +1,9 @@
 ---
 isTimeLine: true
-title: Implementation of the Spring Container, AOP, and Declarative Transactions
-description: A twelve-step breakdown of Spring container startup along refresh(), covering the Bean callback order from instantiation to destruction, why AOP proxies are created only after initialization, the Advisor structure of declarative transactions and their failure conditions, and the DispatcherServlet request-handling chain.
+title: Spring Container, AOP, and Declarative Transactions Implementation
+description: Walk through Spring container startup across the twelve steps of refresh(), explaining the callback order of a Bean from instantiation to destruction, why AOP proxies are generated only after initialization, the Advisor structure behind declarative transactions and the conditions under which they fail, and the chain by which DispatcherServlet handles a request.
 date: 2024-06-28
-updated: 2026-10-31
+updated: 2026-12-30
 tags:
 - Spring
 - Source Code Analysis
@@ -16,30 +16,34 @@ categories:
 head:
 - - meta
   - name: keywords
-    content: Spring Source Code,IoC container,AOP Implementation,Transaction management,SpringMVC Principles,Java Framework,Bean lifecycle,refresh,TransactionInterceptor
-translatedFrom: edac1b12b7b5b9db
+    content: Spring Source Code,IoC container,AOP implementation,Transaction Management,SpringMVC Principles,Java framework,Bean lifecycle,refresh,TransactionInterceptor
+translatedFrom: 129e87b97cc41b5a
 ---
-# Spring Container, AOP, and Declarative Transaction Implementation
+# Spring Container, AOP, and Declarative Transactions Implementation
 
-In projects, most “annotation not taking effect” problems occur because the container has not reached that stage yet: `@Autowired` being null means the Bean has not yet been processed by the post-processor; `@Transactional` not taking effect usually means the call did not go through the proxy; not being able to get another Bean in `@PostConstruct` is a dependency order issue. Once the order of these steps is clear, troubleshooting has a starting point.
+The most common category of problem in a project is an annotation that just doesn't take effect.
 
-Below, first walk through the startup flow of `refresh()`, then explain the callback order in the Bean lifecycle, the timing of AOP proxy generation, then the assembly method and failure conditions of declarative transactions, and finally the chain of `DispatcherServlet` handling a request.
+`@Transactional` is marked but nothing rolls back; `@Autowired` fields are null.
 
-## First Look at the Three Main Lines
+The former is mostly because the call didn't go through a proxy.
 
-| Mechanism | Focus | Symptom When a Problem Occurs |
-|---|---|---|
-| IoC container | twelve steps of `refresh()` | Bean definitions not loaded, dependency injection is null |
-| AOP | `postProcessAfterInitialization` | aspect not effective, proxy type incorrect |
-| Declarative transactions | `TransactionInterceptor` | exception not rolled back, transaction scope exceeds expectation |
+The latter means the bean hasn't been processed by the post-processor yet.
 
-The common premise of the three lines is: starting from Spring 6, JDK 17 is required, and all `javax.*` are replaced with `jakarta.*` (Spring Boot 3 corresponds). Mixing the two namespaces in an old project will result in “class not found” rather than a configuration error.
+If you can't get other beans inside `@PostConstruct`, that's a dependency ordering problem.
 
-## I. IoC Container
+All of these symptoms land in the second half of `refresh()`.
 
-### Interface Layering
+Walking through the singleton creation order lets you tell whether what the container holds is a Bean definition, a raw object, or a proxy.
 
-`BeanFactory` is the minimal contract, only responsible for getting Beans:
+One more prerequisite: Spring 6 requires JDK 17.
+
+`javax.*` is entirely replaced by `jakarta.*` (corresponding to Spring Boot 3).
+
+In older projects that mix the two namespaces, the error you get is "class not found" — it won't tell you it's a configuration error.
+
+## At which step of refresh() are singletons created
+
+`BeanFactory` is the minimal contract and is only responsible for getting beans:
 
 ```java
 public interface BeanFactory {
@@ -57,11 +61,20 @@ public interface ApplicationContext extends EnvironmentCapable, ListableBeanFact
 }
 ```
 
-The difference is that `BeanFactory` is lazy-loaded, while `ApplicationContext` creates all singletons when `refresh()` ends. Slow startup and errors at startup both come from this.
+The difference is that `BeanFactory` is lazy.
 
-### The Twelve Steps of refresh()
+`ApplicationContext` creates all singletons when `refresh()` finishes.
 
-This code is in `AbstractApplicationContext`, not in `AnnotationConfigApplicationContext`—the latter is only responsible for registering `AnnotatedBeanDefinitionReader` and `ClassPathBeanDefinitionScanner`, and the refresh logic is completed by the parent class:
+Slow startup and errors thrown right at startup both come from this.
+
+This code lives in `AbstractApplicationContext`, not in `AnnotationConfigApplicationContext`.
+
+The latter is only responsible for registering two classes:
+
+- `AnnotatedBeanDefinitionReader`
+- `ClassPathBeanDefinitionScanner`
+
+The refresh logic is handled by the parent class:
 
 ```java
 public void refresh() throws BeansException, IllegalStateException {
@@ -88,12 +101,20 @@ public void refresh() throws BeansException, IllegalStateException {
 }
 ```
 
-Two key orders:
+Two critical orderings:
 
-- Step 5 is before step 6. `BeanFactoryPostProcessor` modifies Bean definitions (metadata); at this point there are not yet any business Bean instances.
-- Step 11 is when object creation begins. All `@Autowired` injection, `@PostConstruct` callbacks, and AOP proxy weaving happen in this call.
+- Step 5 comes before step 6. `BeanFactoryPostProcessor` modifies Bean definitions (metadata); at this point no business Bean instances exist yet.
+- Objects only start being created at step 11. All `@Autowired` injection, `@PostConstruct` callbacks, and AOP proxy weaving happen within this one call.
 
-### Three Extension Points
+`ApplicationListener` listens for container events.
+
+`ContextRefreshedEvent` is emitted at step 12, when all singletons are available.
+
+There are three extension points:
+
+- `BeanFactoryPostProcessor`
+- `BeanPostProcessor`
+- `ApplicationListener`
 
 ```java
 public interface BeanFactoryPostProcessor {
@@ -114,15 +135,27 @@ public interface BeanPostProcessor {
 }
 ```
 
-`ApplicationListener` listens to container events, and `ContextRefreshedEvent` is emitted at step 12, when all singletons are available.
+Be careful when writing a custom `BeanPostProcessor`: it gets instantiated early itself.
 
-When customizing `BeanPostProcessor`, note: it itself will be instantiated early; if it depends on another Bean, that Bean will also be created early, possibly bypassing some post-processing.
+If it depends on other beans, those beans are also created early, which may bypass some post-processing.
 
-### Annotation Parsing Path
+Scanning for `@Component` starts with `ClassPathBeanDefinitionScanner`.
 
-The processing chain for annotations such as `@Component` is: `ClassPathBeanDefinitionScanner` scans → `ClassPathScanningCandidateComponentProvider` matches by `@Component` and its derived annotations → generates a `BeanDefinition` and registers it into the container. `@Configuration` is handled by `ConfigurationClassPostProcessor` (it is itself a `BeanFactoryPostProcessor` and takes effect at step 5), and `@Autowired` is handled by `AutowiredAnnotationBeanPostProcessor`.
+`ClassPathScanningCandidateComponentProvider` matches by `@Component` and its derived annotations.
 
-The latter's declaration changed after 5.3, and `InstantiationAwareBeanPostProcessorAdapter` has been deprecated and removed in 6.0:
+The matching results produce a `BeanDefinition`, which gets registered into the container.
+
+`@Configuration` is handled by `ConfigurationClassPostProcessor`.
+
+It is itself a `BeanFactoryPostProcessor`, so it takes effect at step 5.
+
+`@Autowired` is handled by `AutowiredAnnotationBeanPostProcessor`.
+
+Its declaration changed after 5.3.
+
+`InstantiationAwareBeanPostProcessorAdapter` is deprecated.
+
+This adapter was removed in 6.0:
 
 ```java
 public class AutowiredAnnotationBeanPostProcessor
@@ -144,9 +177,9 @@ public class AutowiredAnnotationBeanPostProcessor
 }
 ```
 
-### Bean Lifecycle
+## Callback order from bean instantiation to destruction
 
-`doCreateBean` splits object creation into three sections:
+`doCreateBean` splits object creation into three parts:
 
 ```java
 protected Object doCreateBean(String beanName, RootBeanDefinition mbd, @Nullable Object[] args) {
@@ -163,18 +196,22 @@ protected Object doCreateBean(String beanName, RootBeanDefinition mbd, @Nullable
 
 The order inside `initializeBean` is fixed:
 
-1. `BeanNameAware` / `BeanClassLoaderAware` / `BeanFactoryAware` and other `*Aware` callbacks
+1. `*Aware` callbacks such as `BeanNameAware` / `BeanClassLoaderAware` / `BeanFactoryAware`
 2. All `BeanPostProcessor.postProcessBeforeInitialization`
 3. `@PostConstruct` → `InitializingBean.afterPropertiesSet()` → `init-method`
-4. All `BeanPostProcessor.postProcessAfterInitialization` (**the AOP proxy is generated at this step**)
+4. All `BeanPostProcessor.postProcessAfterInitialization` (the AOP proxy is generated here)
 
-During destruction, `@PreDestroy`, `DisposableBean.destroy()`, and `destroy-method` are executed in sequence.
+On destruction, `@PreDestroy` runs first.
 
-## II. AOP
+Then `DisposableBean.destroy()` and `destroy-method`.
 
-### The Proxy Is Generated Only After Initialization
+## Why the proxy is generated only after initialization
 
-A common misunderstanding is that “the proxy is applied after instantiation and before initialization.” The actual order is determined by `AbstractAutoProxyCreator`, which implements `postProcessAfterInitialization`:
+A common misconception is that "the proxy is wrapped on right after instantiation, before initialization."
+
+The actual order is determined by `AbstractAutoProxyCreator`.
+
+It implements `postProcessAfterInitialization`:
 
 ```java
 public abstract class AbstractAutoProxyCreator extends ProxyProcessorSupport
@@ -206,25 +243,39 @@ public abstract class AbstractAutoProxyCreator extends ProxyProcessorSupport
 }
 ```
 
-Two inferences follow from this:
+Two conclusions follow:
 
-- The method executed inside `@PostConstruct` runs on the original object; there is no proxy yet, so self-invocation inside the method cannot be intercepted by the aspect.
-- What is returned to the container is the proxy object, and whatever is injected elsewhere later is the proxy; but `this` inside the Bean always points to the original object.
+- The method executed inside `@PostConstruct` runs on the raw object; no proxy exists yet, so self-invocation inside the method can never be intercepted by an aspect.
+- What's returned to the container is the proxy object, so everything injected elsewhere afterward is the proxy; but `this` inside the bean always points to the raw object.
 
-### JDK Dynamic Proxy and CGLIB
+### JDK dynamic proxy vs. CGLIB
 
 `ProxyFactory.getProxy()` ultimately delegates to the two implementations of `AopProxy`:
 
-| Condition | Implementation | Limitation |
+| Condition | Implementation | Restriction |
 |---|---|---|
-| Target class implements an interface | `JdkDynamicAopProxy` | can only be called through the interface; use the interface type when injecting |
-| No interface | `CglibAopProxy` | cannot proxy final classes and final methods |
+| Target class implements interfaces | `JdkDynamicAopProxy` | Can only be called through the interface; inject by interface type |
+| No interfaces | `CglibAopProxy` | Cannot proxy final classes or final methods |
 
-Starting from Spring Boot 2.x, `spring.aop.proxy-target-class` defaults to `true`, that is, CGLIB is used unconditionally, so “inject by interface” is usually no longer necessary in Boot projects. CGLIB has been repackaged into `spring-core` (`org.springframework.cglib`), and there is no need to additionally introduce the `cglib` dependency—adding it explicitly may instead run into an old version incompatible with the JDK.
+Since Spring Boot 2.x, `spring.aop.proxy-target-class` defaults to `true`.
 
-### Proxy Object and Self-Invocation
+In other words, CGLIB is used unconditionally.
 
-`JdkDynamicAopProxy.invoke` retrieves the interceptor chain for that method; an empty chain directly invokes via reflection, while a non-empty chain goes through `ReflectiveMethodInvocation.proceed()`:
+So "inject by interface" is usually no longer necessary in Boot projects.
+
+CGLIB has been repackaged into `spring-core` (`org.springframework.cglib`).
+
+No extra `cglib` dependency is needed.
+
+Adding it explicitly may instead run into an old version that's incompatible with your JDK.
+
+## Why self-invocation can't get past the proxy
+
+`JdkDynamicAopProxy.invoke` retrieves the interceptor chain for that method.
+
+If the chain is empty, it invokes via reflection directly.
+
+If not, it goes through `ReflectiveMethodInvocation.proceed()`:
 
 ```java
 List<Object> chain = this.advised.getInterceptorsAndDynamicInterceptionAdvice(method, targetClass);
@@ -236,13 +287,21 @@ if (chain.isEmpty()) {
 }
 ```
 
-This is the mechanism source of self-invocation failure: `this.method()` does not go through `proxy.invoke`, so the chain is never retrieved. To bypass this, inject the self proxy, use `AopContext.currentProxy()` (requires `exposeProxy=true`), or split the method into another Bean.
+That's the mechanism behind self-invocation failing to work.
 
-## 3. Declarative Transactions
+`this.method()` doesn't go through `proxy.invoke`, so the chain is never retrieved at all.
 
-### Assembly
+There are three ways around it:
 
-`@EnableTransactionManagement` imports `ProxyTransactionManagementConfiguration`, which produces three things:
+- Inject the proxy of itself
+- Use `AopContext.currentProxy()` (requires `exposeProxy=true`)
+- Split the method out into another bean
+
+## Declarative transactions hang off this same proxy chain
+
+`@EnableTransactionManagement` imports `ProxyTransactionManagementConfiguration`.
+
+It produces three things:
 
 ```java
 @Bean(name = TransactionManagementConfigUtils.TRANSACTION_ADVISOR_BEAN_NAME)
@@ -256,11 +315,11 @@ public BeanFactoryTransactionAttributeSourceAdvisor transactionAdvisor() {
 }
 ```
 
-- `AnnotationTransactionAttributeSource` parses the `@Transactional` attributes on methods
-- `TransactionInterceptor` is a `MethodInterceptor` responsible for opening, committing, and rolling back before and after the invocation
-- The Advisor binds the two together, making them a candidate interceptor for `AbstractAutoProxyCreator`
+- `AnnotationTransactionAttributeSource` parses the `@Transactional` attributes on the method
+- `TransactionInterceptor` is a `MethodInterceptor`, responsible for starting, committing, and rolling back around the call
+- The Advisor binds the two together, becoming a candidate interceptor for `AbstractAutoProxyCreator`
 
-The interception logic itself is in `TransactionAspectSupport.invokeWithinTransaction`:
+The interception logic itself lives in `TransactionAspectSupport.invokeWithinTransaction`:
 
 ```java
 protected Object invokeWithinTransaction(Method method, @Nullable Class<?> targetClass,
@@ -272,20 +331,30 @@ protected Object invokeWithinTransaction(Method method, @Nullable Class<?> targe
 }
 ```
 
-### Conditions Under Which Transactions Do Not Take Effect
+The transaction interceptor and ordinary aspects travel the same proxy chain.
 
-| Scenario | Cause |
-|---|---|
-| Internal call within the same class | Does not go through the proxy, so the interceptor chain is not executed |
-| Method is private or final | The proxy cannot override it, and CGLIB cannot override final either |
-| Exception is swallowed by try-catch | The interceptor does not see the exception and commits as a normal return |
-| Checked exception is thrown | By default, rollback only occurs for `RuntimeException` and `Error` |
+When I troubleshoot this kind of problem, I first confirm whether the call went through the proxy, then check the exception type.
 
-The fourth point requires explicit declaration with `@Transactional(rollbackFor = Exception.class)`. In addition, `propagation = REQUIRES_NEW` will actually open a new connection; when called within an existing transaction, watch out for connection pool exhaustion.
+If the chain isn't triggered, the transaction annotation can be as complete as it wants — it never gets a chance to execute.
 
-## 4. Spring MVC Request Flow
+## Which coding patterns make the transaction interceptor miss
 
-The main path in `DispatcherServlet.doDispatch` has only four steps:
+Whether the interceptor chain executes and whether exceptions propagate back determine the following four scenarios:
+
+- Same-class internal calls: the proxy is bypassed, so the interceptor chain does not execute
+- Methods that are private or final: the proxy cannot override them, and CGLIB cannot override final methods either
+- Exceptions swallowed by try-catch: the interceptor sees no exception and commits as if the method returned normally
+- Checked exceptions thrown: by default, rollback only happens for `RuntimeException` and `Error`
+
+Checked exceptions require an explicit `@Transactional(rollbackFor = Exception.class)`.
+
+Also, `propagation = REQUIRES_NEW` actually opens a new connection.
+
+When calling within an existing transaction, watch out for connection pool exhaustion.
+
+## After a request reaches DispatcherServlet
+
+The main flow of `DispatcherServlet.doDispatch` has only four steps:
 
 ```java
 protected void doDispatch(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -296,15 +365,33 @@ protected void doDispatch(HttpServletRequest request, HttpServletResponse respon
 }
 ```
 
-- `HandlerMapping` maps URL → handler; `RequestMappingHandlerMapping` handles annotation-based Controllers
-- `HandlerAdapter` handles differences in invocation styles; `RequestMappingHandlerAdapter` performs argument resolution (`HandlerMethodArgumentResolver`) and return value handling (`HandlerMethodReturnValueHandler`)
-- `ViewResolver` only participates when returning a view name; `@ResponseBody` goes through `HttpMessageConverter` and does not go through view resolution
+`HandlerMapping` maps the URL to a handler.
 
-Before step 4, `HandlerInterceptor`'s `preHandle` / `postHandle` / `afterCompletion` are also executed; exceptions ultimately land in `HandlerExceptionResolver`, and `@ControllerAdvice`'s `@ExceptionHandler` is invoked at this stage.
+`RequestMappingHandlerMapping` handles annotation-based controllers.
+
+`HandlerAdapter` smooths over differences in invocation styles.
+
+Argument resolution and return value handling both happen in `RequestMappingHandlerAdapter`.
+
+The two are handled by `HandlerMethodArgumentResolver` and `HandlerMethodReturnValueHandler` respectively.
+
+`ViewResolver` only participates when a view name is returned.
+
+`@ResponseBody` goes through `HttpMessageConverter` and does not go through view resolution.
+
+Before step 4, three `HandlerInterceptor` callbacks are also executed:
+
+- `preHandle`
+- `postHandle`
+- `afterCompletion`
+
+Exceptions ultimately land on `HandlerExceptionResolver`.
+
+The `@ExceptionHandler` of `@ControllerAdvice` is invoked at this stage.
 
 ## Related Reading
 
-- [Spring Boot Auto-configuration and Startup Flow](/en/backend/springBoot): How auto-configuration and startup flow are built on top of the container
-- [JNA: Practice of Calling Native Libraries from Java](/en/backend/jna): Choosing between JNI/JNA when you need to call native libraries
-- [Redis Principles and High-Availability Solutions](/en/backend/redis): The data structures behind Spring's cache abstraction
-- [Netty's Event Loop, Pipeline, and Zero-Copy](/en/backend/netty): How the Reactor model is implemented in Netty
+- [Spring Boot auto-configuration and startup flow](/en/backend/springBoot): how auto-configuration and the startup flow are built on top of the container
+- [JNA: Calling native libraries from Java](/en/backend/jna): choosing between JNI and JNA when you need to call native libraries
+- [Redis principles and high-availability solutions](/en/backend/redis): the data structures behind Spring's cache abstraction
+- [Netty's event loop, Pipeline, and zero-copy](/en/backend/netty): how the Reactor model is implemented in Netty
