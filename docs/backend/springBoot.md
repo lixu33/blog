@@ -143,7 +143,7 @@ management:
 
 - [Spring 注解失效：容器与代理链](/backend/spring)：容器、AOP 与 Bean 生命周期
 - [Docker 上线：镜像、数据与排障](/devops/docker)：应用镜像的构建与运行
-- [acks=all 仍丢消息：ISR 与副本](/backend/kafka)：消息驱动的服务与配置
+- [Kafka acks=all 仍丢消息：ISR 与副本](/backend/kafka)：消息驱动的服务与配置
 - [AES 别用 ECB，RSA 只包密钥](/security/aes)：配置里的密钥与敏感字段怎么处理
 
 ## 参考

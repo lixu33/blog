@@ -143,7 +143,7 @@ If an auto-configuration is loaded but the Bean does not exist, the condition is
 
 - [Spring Annotation Failure: Container and Proxy Chain](/en/backend/spring): containers, AOP, and the Bean lifecycle
 - [Docker in Production: Images, Data, and Troubleshooting](/en/devops/docker): building and running application images
-- [acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): message-driven services and configuration
+- [Kafka acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): message-driven services and configuration
 - [Don't use ECB with AES; RSA for key wrapping only](/en/security/aes): how to handle keys and sensitive fields in configuration
 
 ## References

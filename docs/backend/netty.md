@@ -224,5 +224,5 @@ composite.addComponents(true, header, body);   // true 表示自动调整 writer
 ## 相关阅读
 
 - [JNA 调 .so：long、内存与回调](/backend/jna)：需要落到底层库时怎么接
-- [acks=all 仍丢消息：ISR 与副本](/backend/kafka)：消息系统的网络层实现
+- [Kafka acks=all 仍丢消息：ISR 与副本](/backend/kafka)：消息系统的网络层实现
 - [Spring 注解失效：容器与代理链](/backend/spring)：容器内的线程与生命周期

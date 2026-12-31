@@ -167,7 +167,7 @@ It returns the number of replicas that actually acknowledged, and `0` means no t
 
 ## Related reading
 
-- [acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): the async messaging path beyond caching
+- [Kafka acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): the async messaging path beyond caching
 - [Spring Boot 3 Auto-Configuration Silent Failure](/en/backend/springBoot): where caching integration and invalidation policies get wired in
 - [Spring Annotation Failure: Container and Proxy Chain](/en/backend/spring): how caching relates to container Beans
 - [Don't use ECB with AES; RSA for key wrapping only](/en/security/aes): how to encrypt sensitive data in the cache

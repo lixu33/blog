@@ -1,7 +1,7 @@
 ---
 isTimeLine: true
 sticky: 3
-title: acks=all 仍丢消息：ISR 与副本
+title: Kafka acks=all 仍丢消息：ISR 与副本
 description: 从 acks=all 配 min.insync.replicas=1 仍丢消息、消费组反复 rebalance 两个现场出发，讲分区日志与 ISR 选举、幂等生产者、位移提交和 max.poll.interval.ms 的联动，附常见故障对照。
 date: 2024-05-20
 updated: 2026-12-31
@@ -18,7 +18,7 @@ head:
     content: Kafka,分区副本,ISR,KRaft,acks,min.insync.replicas,消费组 rebalance,幂等生产者
 ---
 
-# acks=all 仍丢消息：ISR 与副本
+# Kafka acks=all 仍丢消息：ISR 与副本
 
 生产端把 `acks` 改成 `all`、副本数开到 3，写入却照样可能丢：只要 `min.insync.replicas` 还是 1，ISR 缩到只剩 leader 时这次写入依旧算成功。消费端的停摆更隐蔽，整组隔几分钟就 rebalance 一次，日志反复停在 `max.poll.interval.ms` 超时；两个现场一个落在副本链上，一个落在消费组上，背后是同一组互相牵制的参数。
 

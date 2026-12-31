@@ -224,5 +224,5 @@ Symptoms after misconfiguration fall into four categories: empty polling, missed
 ## Related Reading
 
 - [Calling .so with JNA: long, Memory, and Callbacks](/en/backend/jna): how to connect when you need to reach a lower-level library
-- [acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): network-layer implementation of a messaging system
+- [Kafka acks=all Still Loses Messages: ISR and Replicas](/en/backend/kafka): network-layer implementation of a messaging system
 - [Spring Annotation Failure: Container and Proxy Chain](/en/backend/spring): threads and lifecycle inside the container
