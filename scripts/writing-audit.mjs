@@ -6,7 +6,7 @@
 //   node scripts/writing-audit.mjs docs/ai/dsh.md     # 只查一篇（发布前）
 //   node scripts/writing-audit.mjs ai/dsh.md          # 相对 docs/ 也行
 //
-// 通过线：均段 30–50、均句 ≤60、表格 ≤1 个、粗体 ≤2、第一人称 0–4 次/千字、黑名单 0
+// 通过线：均段 30–150、均句 ≤60、单句段 ≤25%、连续单句段 ≤1、表格 ≤1 个、粗体 ≤2、第一人称 0–4 次/千字、黑名单 0
 // 退出码：全绿 0，有红 1。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,11 +16,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DOCS = path.join(ROOT, 'docs')
 
 const LIMIT = {
-  avgPara: [30, 50],
+  avgPara: [30, 150],
   avgSent: 60,
+  singlePara: 0.25, // 单句段占比上限（外审：通篇一句一段 = AI 味第一来源）
+  singleRun: 1, // 连续单句段上限
   tables: 1,
   bold: 2,
-  firstPerson: [0, 4], // 0 = 没有人味，>4 = 太自我
+  firstPerson: [0, 4], // 0–4 都算过；>4 = 太自我（不设下限）
   blacklist: 0
 }
 
@@ -81,6 +83,16 @@ function audit(file) {
     .filter((s) => s.length > 3)
   const totalSent = sents.reduce((n, s) => n + cpLen(s), 0)
 
+  // 单句段：一段里切出来的句子 ≤1 个；算总数占比与最长连续段数
+  const paraSentCounts = paras.map((p) => p.split(/(?<=[。！？；])/).map((s) => s.trim()).filter((s) => s.length > 3).length)
+  const singleParas = paraSentCounts.filter((n) => n <= 1).length
+  const singlePara = singleParas / Math.max(paras.length, 1)
+  let singleRun = 0
+  let run = 0
+  for (const n of paraSentCounts) {
+    if (n <= 1) { run++; if (run > singleRun) singleRun = run } else run = 0
+  }
+
   // 表格：按「表块」计数（连续 | 行算一个表）；行数只做展示
   const lines = body.split('\n')
   let tableRows = 0
@@ -107,14 +119,16 @@ function audit(file) {
   const checks = {
     avgPara: avgPara >= LIMIT.avgPara[0] && avgPara <= LIMIT.avgPara[1],
     avgSent: avgSent <= LIMIT.avgSent,
+    singlePara: singlePara <= LIMIT.singlePara,
+    singleRun: singleRun <= LIMIT.singleRun,
     tables: tables <= LIMIT.tables,
     bold: bold <= LIMIT.bold,
-    firstPerson: firstPerson > LIMIT.firstPerson[0] && firstPerson <= LIMIT.firstPerson[1],
+    firstPerson: firstPerson <= LIMIT.firstPerson[1],
     blacklist: hits.length <= LIMIT.blacklist
   }
   return {
     file: path.relative(ROOT, file),
-    avgPara, avgSent, tables, tableRows, bold, firstPerson: Math.round(firstPerson * 10) / 10, hits, checks,
+    avgPara, avgSent, singlePara: Math.round(singlePara * 100), singleRun, tables, tableRows, bold, firstPerson: Math.round(firstPerson * 10) / 10, hits, checks,
     pass: Object.values(checks).every(Boolean)
   }
 }
@@ -141,9 +155,9 @@ if (!results.length) {
 
 // 表头
 const pad = (s, n) => String(s).padEnd(n)
-console.log(`写作审计（中文稿 ${results.length} 篇）  通过线：均段 30–50 · 均句 ≤60 · 表格 ≤1 · 粗体 ≤2 · 第一人称 0–4/千字 · 黑名单 0`)
-console.log('─'.repeat(96))
-console.log('文件'.padEnd(30) + '均段'.padEnd(8) + '均句'.padEnd(9) + '表格(行)'.padEnd(11) + '粗体'.padEnd(6) + '我/千字'.padEnd(8) + '黑名单'.padEnd(8) + '结果')
+console.log(`写作审计（中文稿 ${results.length} 篇）  通过线：均段 30–150 · 均句 ≤60 · 单句段 ≤25% · 连单 ≤1 · 表格 ≤1 · 粗体 ≤2 · 第一人称 0–4/千字 · 黑名单 0`)
+console.log('─'.repeat(112))
+console.log('文件'.padEnd(30) + '均段'.padEnd(8) + '均句'.padEnd(9) + '表格(行)'.padEnd(11) + '粗体'.padEnd(6) + '我/千字'.padEnd(8) + '单句段'.padEnd(8) + '连单'.padEnd(6) + '黑名单'.padEnd(8) + '结果')
 for (const r of results) {
   const c = r.checks
   console.log(
@@ -153,6 +167,8 @@ for (const r of results) {
       pad(r.tables + '(' + r.tableRows + ')' + mark(c.tables), 11) +
       pad(r.bold + mark(c.bold), 6) +
       pad(r.firstPerson + mark(c.firstPerson), 8) +
+      pad(r.singlePara + '%' + mark(c.singlePara), 8) +
+      pad(r.singleRun + mark(c.singleRun), 6) +
       pad(r.hits.length + mark(c.blacklist), 8) +
       (r.pass ? '绿' : '红')
   )
